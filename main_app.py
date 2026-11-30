@@ -147,10 +147,52 @@ def inject_custom_css_and_js():
             ul[role="listbox"] li, div[role="listbox"] li { background-color: #050D1F !important; color: #FFFFFF !important; -webkit-text-fill-color: #FFFFFF !important; font-weight: 700 !important; font-size: 16px !important; padding: 12px 18px !important; }
             ul[role="listbox"] li:hover, ul[role="listbox"] li[aria-selected="true"], div[role="listbox"] li:hover { background-color: #152A5A !important; color: #F0C96A !important; -webkit-text-fill-color: #F0C96A !important; font-weight: 800 !important; }
 
-            /* AUDIO INPUT (MIC) DARK THEME FIX */
-            div[data-testid="stAudioInput"] { width: 100%; box-sizing: border-box; margin-bottom: 12px; }
+           /* AUDIO INPUT (MIC) COMPACT & BORDERLESS FIX */
+            div[data-testid="stAudioInput"] { width: fit-content !important; max-width: 260px !important; margin-bottom: 2px !important; }
             div[data-testid="stAudioInput"] label p { color: #F0C96A !important; font-weight: 700 !important; font-size: 15px !important; }
-            div[data-testid="stAudioInput"] > div { background-color: #0D1F3C !important; border: 1.5px solid rgba(201,168,76,0.5) !important; border-radius: 14px !important; }
+            div[data-testid="stAudioInput"] > div,
+            div[data-testid="stAudioInput"] > div > div {
+                background: transparent !important;
+                background-color: transparent !important;
+                border: none !important;
+                box-shadow: none !important;
+                padding-left: 0 !important;
+                max-width: 240px !important;
+            }
+            /* Hide Seconds / Countdown Timer */
+            div[data-testid="stAudioInputWaveformTimeCode"],
+            div[data-testid="stAudioInput"] [data-testid*="TimeCode"] {
+                display: none !important;
+            }
+            /* Big White Mic Button */
+            div[data-testid="stAudioInput"] button {
+                background: rgba(255, 255, 255, 0.12) !important;
+                border: 1.5px solid rgba(255, 255, 255, 0.45) !important;
+                border-radius: 50% !important;
+                width: 48px !important;
+                height: 48px !important;
+                min-width: 48px !important;
+                padding: 0 !important;
+                display: inline-flex !important;
+                align-items: center !important;
+                justify-content: center !important;
+                transition: transform 0.2s ease !important;
+            }
+            div[data-testid="stAudioInput"] button:hover {
+                background: rgba(240, 201, 106, 0.22) !important;
+                border-color: #F0C96A !important;
+                transform: scale(1.06);
+            }
+            div[data-testid="stAudioInput"] button svg {
+                width: 26px !important;
+                height: 26px !important;
+                fill: #FFFFFF !important;
+                color: #FFFFFF !important;
+            }
+            /* Compact Waveform Area */
+            div[data-testid="stAudioInputWaveSurfer"] {
+                max-width: 150px !important;
+            }
 
             /* RADIO BUTTONS */
             div[role="radiogroup"] { background: linear-gradient(145deg, rgba(15,28,58,0.6) 0%, rgba(8,16,38,0.8) 100%); padding: 15px; border-radius: 20px; border: 1px solid rgba(201,168,76,0.2); box-shadow: 0 10px 30px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.05); display: flex; justify-content: center; gap: 15px; margin-bottom: 30px; flex-wrap: wrap; }
@@ -240,6 +282,15 @@ def inject_custom_css_and_js():
                     el.style.setProperty("background-color", "#050D1F", "important");
                 });
             }
+            // Hide seconds timer (00:00) inside audio input
+                doc.querySelectorAll('div[data-testid="stAudioInput"] span, div[data-testid="stAudioInput"] div').forEach(el => {
+                    if (el.children.length === 0) {
+                        const txt = (el.textContent || "").trim();
+                        if (/^\d{1,2}:\d{2}(\s*\/\s*\d{1,2}:\d{2})?$/.test(txt)) {
+                            el.style.setProperty("display", "none", "important");
+                        }
+                    }
+                });
             setInterval(initEliteUI, 100);
         </script>
     """, height=0, width=0)
@@ -727,9 +778,10 @@ elif selected_option in ["⚖️ சூழல் தீர்வு", "⚖️ AI
     if "last_verdict_audio" not in st.session_state:
         st.session_state["last_verdict_audio"] = None
 
-    verdict_audio = st.audio_input(
-        "🎙️ உங்கள் குழப்பத்தை குரல் மூலம் கூறுக:" if lang == "தமிழ்" else "🎙️ Speak your situation:",
+  verdict_audio = st.audio_input(
+        "உங்கள் குழப்பத்தை குரல் மூலம் கூறுக (Click to Speak):" if lang == "தமிழ்" else "Speak your situation (Click to Speak):",
         key="verdict_mic"
+        st.markdown("<p style='font-size:12.5px; color:rgba(255,255,255,0.75) !important; margin-top:-6px; margin-bottom:12px;'>(Click &amp; Speak / கிளிக் செய்து பேசவும்)</p>", unsafe_allow_html=True)
     )
     if verdict_audio is None:
         st.session_state["last_verdict_audio"] = None
@@ -907,10 +959,11 @@ elif selected_option in ["🤖 AI வள்ளுவர்", "🤖 AI Mentor"]:
         st.session_state["mentor_box"] = ""
         st.session_state["clear_mentor_box"] = False
 
-    mentor_audio = st.audio_input(
-        "🎙️ வள்ளுவரிடம் குரல் மூலம் கேட்க:" if lang == "தமிழ்" else "🎙️ Speak to Valluvar:",
+   mentor_audio = st.audio_input(
+        "வள்ளுவரிடம் குரல் மூலம் கேட்க (Click to Speak):" if lang == "தமிழ்" else "Speak to Valluvar (Click to Speak):",
         key="mentor_mic"
     )
+    st.markdown("<p style='font-size:12.5px; color:rgba(255,255,255,0.75) !important; margin-top:-6px; margin-bottom:12px;'>(Click &amp; Speak / கிளிக் செய்து பேசவும்)</p>", unsafe_allow_html=True)
     if mentor_audio is None:
         st.session_state["last_mentor_audio"] = None
     else:
