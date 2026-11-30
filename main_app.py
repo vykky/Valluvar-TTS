@@ -14,6 +14,7 @@ import asyncio
 import edge_tts
 import tempfile
 import base64
+from streamlit_mic_recorder import mic_recorder
 
 # --- PAGE CONFIGURATION ---
 st.set_page_config(
@@ -144,53 +145,11 @@ def inject_custom_css_and_js():
             ul[role="listbox"] li, div[role="listbox"] li { background-color: #050D1F !important; color: #FFFFFF !important; -webkit-text-fill-color: #FFFFFF !important; font-weight: 700 !important; font-size: 16px !important; padding: 12px 18px !important; }
             ul[role="listbox"] li:hover, ul[role="listbox"] li[aria-selected="true"], div[role="listbox"] li:hover { background-color: #152A5A !important; color: #F0C96A !important; -webkit-text-fill-color: #F0C96A !important; font-weight: 800 !important; }
 
-            /* AUDIO INPUT (MIC) COMPACT & BORDERLESS FIX */
-            div[data-testid="stAudioInput"] { width: 100% !important; max-width: 100% !important; margin-bottom: 4px !important; }
-            div[data-testid="stAudioInput"] label p { color: #F0C96A !important; font-weight: 700 !important; font-size: 15px !important; }
-            div[data-testid="stAudioInput"] > div,
-            div[data-testid="stAudioInput"] > div > div {
+            /* MIC RECORDER CLEAN IFRAME */
+            iframe[title*="streamlit_mic_recorder"] {
                 background: transparent !important;
-                background-color: transparent !important;
                 border: none !important;
-                box-shadow: none !important;
-                padding-left: 0 !important;
-                height: auto !important;
-                min-height: 54px !important;
-                overflow: visible !important;
-            }
-            /* Hide Seconds / Countdown Timer */
-            div[data-testid="stAudioInputWaveformTimeCode"],
-            div[data-testid="stAudioInput"] [data-testid*="TimeCode"] {
-                display: none !important;
-            }
-            /* Big White Mic Button */
-            div[data-testid="stAudioInput"] button {
-                background: rgba(255, 255, 255, 0.12) !important;
-                border: 1.5px solid rgba(255, 255, 255, 0.45) !important;
-                border-radius: 50% !important;
-                width: 48px !important;
-                height: 48px !important;
-                min-width: 48px !important;
-                padding: 0 !important;
-                display: inline-flex !important;
-                align-items: center !important;
-                justify-content: center !important;
-                transition: transform 0.2s ease !important;
-            }
-            div[data-testid="stAudioInput"] button:hover {
-                background: rgba(240, 201, 106, 0.22) !important;
-                border-color: #F0C96A !important;
-                transform: scale(1.06);
-            }
-            div[data-testid="stAudioInput"] button svg {
-                width: 26px !important;
-                height: 26px !important;
-                fill: #FFFFFF !important;
-                color: #FFFFFF !important;
-            }
-            /* Compact Waveform Area */
-            div[data-testid="stAudioInputWaveSurfer"] {
-                max-width: 150px !important;
+                color-scheme: dark;
             }
 
             /* RADIO BUTTONS */
@@ -266,7 +225,7 @@ def inject_custom_css_and_js():
         </style>
     """, unsafe_allow_html=True)
 
-    components.html(r"""
+    components.html("""
         <script>
             function initEliteUI() {
                 const doc = window.parent.document;
@@ -281,17 +240,8 @@ def inject_custom_css_and_js():
                     el.style.backgroundColor = '#050D1F';
                     el.style.setProperty("background-color", "#050D1F", "important");
                 });
-                // Hide seconds timer (00:00) inside audio input
-                doc.querySelectorAll('div[data-testid="stAudioInput"] span, div[data-testid="stAudioInput"] div').forEach(el => {
-                    if (el.children.length === 0) {
-                        const txt = (el.textContent || "").trim();
-                        if (/^\d{1,2}:\d{2}(\s*\/\s*\d{1,2}:\d{2})?$/.test(txt)) {
-                            el.style.setProperty("display", "none", "important");
-                        }
-                    }
-                });
             }
-            setInterval(initEliteUI, 100);
+            setInterval(initEliteUI, 150);
         </script>
     """, height=0, width=0)
 
@@ -787,7 +737,7 @@ if selected_option in ["🔍 குறள் தேடல்", "🔍 Kural Searc
 """, unsafe_allow_html=True)
 
 # ==================================================
-# 2. VERDICT (VOICE-TO-TEXT + COMPACT MIC UI)
+# 2. VERDICT (MIC_RECORDER + GEMINI VOICE STT)
 # ==================================================
 elif selected_option in ["⚖️ சூழல் தீர்வு", "⚖️ AI Verdict"]:
     if "verdict_box" not in st.session_state:
@@ -795,22 +745,27 @@ elif selected_option in ["⚖️ சூழல் தீர்வு", "⚖️ AI
     if "last_verdict_audio" not in st.session_state:
         st.session_state["last_verdict_audio"] = None
 
-    verdict_audio = st.audio_input(
-        "உங்கள் குழப்பத்தை குரல் மூலம் கூறுக (Click to Speak):" if lang == "தமிழ்" else "Speak your situation (Click to Speak):",
-        key="verdict_mic"
-    )
     st.markdown(
-        "<p style='font-size:12.5px; color:rgba(255,255,255,0.75) !important; margin-top:-6px; margin-bottom:12px;'>(Click &amp; Speak / கிளிக் செய்து பேசவும்)</p>",
+        f"<p style='color:#F0C96A !important; font-weight:700; font-size:15px; margin-bottom:8px;'>"
+        f"{'🎙️ உங்கள் குழப்பத்தை குரல் மூலம் கூறுக:' if lang == 'தமிழ்' else '🎙️ Speak your situation:'}</p>",
         unsafe_allow_html=True
     )
 
-    if verdict_audio is None:
-        st.session_state["last_verdict_audio"] = None
-    else:
-        audio_bytes = verdict_audio.getvalue()
-        if audio_bytes and audio_bytes != st.session_state["last_verdict_audio"]:
+    verdict_audio = mic_recorder(
+        start_prompt="🎙️ Click & Speak / கிளிக் செய்து பேசவும்" if lang == "தமிழ்" else "🎙️ Click & Speak",
+        stop_prompt="⏹️ Stop / நிறுத்து" if lang == "தமிழ்" else "⏹️ Stop Recording",
+        just_once=True,
+        use_container_width=False,
+        format="wav",
+        key="verdict_mic_rec"
+    )
+
+    if verdict_audio and verdict_audio.get("bytes"):
+        audio_bytes = verdict_audio["bytes"]
+        if len(audio_bytes) > 100 and audio_bytes != st.session_state["last_verdict_audio"]:
             st.session_state["last_verdict_audio"] = audio_bytes
-            mime_type = getattr(verdict_audio, "type", None) or "audio/wav"
+            audio_fmt = verdict_audio.get("format", "wav")
+            mime_type = "audio/wav" if audio_fmt == "wav" else f"audio/{audio_fmt}"
             with st.spinner("🎙️ குரலை எழுத்தாக மாற்றுகிறது..." if lang == "தமிழ்" else "🎙️ Transcribing voice..."):
                 spoken_text = transcribe_voice_with_gemini(audio_bytes, lang, mime_type)
                 if spoken_text:
@@ -922,7 +877,7 @@ Format: {{"verdict": "சூழலுக்கான உங்களின் �
                     st.error(f"Error: {e}")
 
 # ==================================================
-# 3. AI MENTOR (VOICE-TO-TEXT + COMPACT MIC UI)
+# 3. AI MENTOR (MIC_RECORDER + GEMINI VOICE STT)
 # ==================================================
 elif selected_option in ["🤖 AI வள்ளுவர்", "🤖 AI Mentor"]:
     init_msg = (
@@ -983,22 +938,27 @@ elif selected_option in ["🤖 AI வள்ளுவர்", "🤖 AI Mentor"]:
         st.session_state["mentor_box"] = ""
         st.session_state["clear_mentor_box"] = False
 
-    mentor_audio = st.audio_input(
-        "வள்ளுவரிடம் குரல் மூலம் கேட்க (Click to Speak):" if lang == "தமிழ்" else "Speak to Valluvar (Click to Speak):",
-        key="mentor_mic"
-    )
     st.markdown(
-        "<p style='font-size:12.5px; color:rgba(255,255,255,0.75) !important; margin-top:-6px; margin-bottom:12px;'>(Click &amp; Speak / கிளிக் செய்து பேசவும்)</p>",
+        f"<p style='color:#F0C96A !important; font-weight:700; font-size:15px; margin-bottom:8px;'>"
+        f"{'🎙️ வள்ளுவரிடம் குரல் மூலம் கேட்க:' if lang == 'தமிழ்' else '🎙️ Speak to Valluvar:'}</p>",
         unsafe_allow_html=True
     )
 
-    if mentor_audio is None:
-        st.session_state["last_mentor_audio"] = None
-    else:
-        audio_bytes = mentor_audio.getvalue()
-        if audio_bytes and audio_bytes != st.session_state["last_mentor_audio"]:
+    mentor_audio = mic_recorder(
+        start_prompt="🎙️ Click & Speak / கிளிக் செய்து பேசவும்" if lang == "தமிழ்" else "🎙️ Click & Speak",
+        stop_prompt="⏹️ Stop / நிறுத்து" if lang == "தமிழ்" else "⏹️ Stop Recording",
+        just_once=True,
+        use_container_width=False,
+        format="wav",
+        key="mentor_mic_rec"
+    )
+
+    if mentor_audio and mentor_audio.get("bytes"):
+        audio_bytes = mentor_audio["bytes"]
+        if len(audio_bytes) > 100 and audio_bytes != st.session_state["last_mentor_audio"]:
             st.session_state["last_mentor_audio"] = audio_bytes
-            mime_type = getattr(mentor_audio, "type", None) or "audio/wav"
+            audio_fmt = mentor_audio.get("format", "wav")
+            mime_type = "audio/wav" if audio_fmt == "wav" else f"audio/{audio_fmt}"
             with st.spinner("🎙️ குரலை எழுத்தாக மாற்றுகிறது..." if lang == "தமிழ்" else "🎙️ Transcribing voice..."):
                 spoken_text = transcribe_voice_with_gemini(audio_bytes, lang, mime_type)
                 if spoken_text:
