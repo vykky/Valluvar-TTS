@@ -17,7 +17,6 @@ import asyncio
 import edge_tts
 import tempfile
 import base64
-from streamlit_mic_recorder import speech_to_text
 from gtts import gTTS
 import io
 import speech_recognition as sr
@@ -73,14 +72,16 @@ def log_to_gsheets(mode, query, response):
         timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         clean_response = str(response).replace('\n', ' ').replace('\r', '')
         sheet.append_row([timestamp, mode, query, clean_response])
-    except Exception as e: pass
+    except Exception as e:
+        pass
 
 # ==========================================
 # 📧 EMAIL ALERT SYSTEM
 # ==========================================
 def send_error_alert(error_message):
     try:
-        if "email" not in st.secrets: return
+        if "email" not in st.secrets:
+            return
         sender_email = st.secrets["email"]["sender"]
         sender_password = st.secrets["email"]["password"]
         receiver_email = st.secrets["email"]["receiver"]
@@ -96,7 +97,8 @@ def send_error_alert(error_message):
         server.login(sender_email, sender_password)
         server.sendmail(sender_email, receiver_email, msg.as_string())
         server.quit()
-    except Exception as e: pass
+    except Exception as e:
+        pass
 
 # ==========================================
 # 🚀 ELITE 3D UI SCRIPT & MOBILE OPTIMIZATION
@@ -127,9 +129,9 @@ def inject_custom_css_and_js():
             #modal-toggle { display: none; }
             .about-btn { display: inline-block; cursor: pointer; color: #F0C96A !important; font-size: 13px; font-weight: 700; letter-spacing: 1px; margin-top: 15px; padding: 6px 18px; border: 1px solid rgba(201,168,76,0.3); border-radius: 20px; background: rgba(255,255,255,0.05); transition: all 0.3s ease; font-family: 'DM Sans', sans-serif; }
             .about-btn:hover { background: rgba(201,168,76,0.15); border-color: #F0C96A; box-shadow: 0 0 15px rgba(201,168,76,0.2); }
-            .modal-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(5,13,31,0.85); backdrop-filter: blur(8px); z-index: 99999; display: flex; align-items: center; justify-content: center; opacity: 0; visibility: hidden; transition: all 0.3s ease; }
+            .modal-overlay { position: fixed; top: 0; left: 0; width: 100vw; height: 100vh; background: rgba(5,13,31,0.85); backdrop-filter: blur(8px); z-index: 99999; display: flex; align-items: center; justify-content: center; opacity: 0; visibility: hidden; transition: all 0.3s ease; padding: 12px; box-sizing: border-box; }
             #modal-toggle:checked ~ .modal-overlay { opacity: 1; visibility: visible; }
-            .modal-box { background: linear-gradient(145deg, rgba(15,28,58,0.98), rgba(5,13,31,0.98)); border: 1px solid #F0C96A; border-radius: 20px; padding: 30px; width: 90%; max-width: 450px; position: relative; z-index: 100000; transform: scale(0.8) translateY(20px); transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,0.8); }
+            .modal-box { background: linear-gradient(145deg, rgba(15,28,58,0.98), rgba(5,13,31,0.98)); border: 1px solid #F0C96A; border-radius: 20px; padding: 30px; width: 90%; max-width: 450px; max-height: 85vh; overflow-y: auto; box-sizing: border-box; position: relative; z-index: 100000; transform: scale(0.8) translateY(20px); transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275); text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,0.8); }
             #modal-toggle:checked ~ .modal-overlay .modal-box { transform: scale(1) translateY(0); }
             .close-btn { position: absolute; top: 12px; right: 18px; color: #F0C96A !important; cursor: pointer; font-size: 22px; font-weight: bold; transition: 0.2s; }
             .close-btn:hover { color: #FFF !important; transform: scale(1.1); }
@@ -145,6 +147,11 @@ def inject_custom_css_and_js():
             ul[role="listbox"] li, div[role="listbox"] li { background-color: #050D1F !important; color: #FFFFFF !important; -webkit-text-fill-color: #FFFFFF !important; font-weight: 700 !important; font-size: 16px !important; padding: 12px 18px !important; }
             ul[role="listbox"] li:hover, ul[role="listbox"] li[aria-selected="true"], div[role="listbox"] li:hover { background-color: #152A5A !important; color: #F0C96A !important; -webkit-text-fill-color: #F0C96A !important; font-weight: 800 !important; }
 
+            /* AUDIO INPUT (MIC) DARK THEME FIX */
+            div[data-testid="stAudioInput"] { width: 100%; box-sizing: border-box; margin-bottom: 12px; }
+            div[data-testid="stAudioInput"] label p { color: #F0C96A !important; font-weight: 700 !important; font-size: 15px !important; }
+            div[data-testid="stAudioInput"] > div { background-color: #0D1F3C !important; border: 1.5px solid rgba(201,168,76,0.5) !important; border-radius: 14px !important; }
+
             /* RADIO BUTTONS */
             div[role="radiogroup"] { background: linear-gradient(145deg, rgba(15,28,58,0.6) 0%, rgba(8,16,38,0.8) 100%); padding: 15px; border-radius: 20px; border: 1px solid rgba(201,168,76,0.2); box-shadow: 0 10px 30px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.05); display: flex; justify-content: center; gap: 15px; margin-bottom: 30px; flex-wrap: wrap; }
             div[role="radiogroup"] label { background: rgba(255,255,255,0.08) !important; border-radius: 12px !important; border: 1px solid rgba(201,168,76,0.3) !important; padding: 12px 24px !important; cursor: pointer; }
@@ -153,14 +160,14 @@ def inject_custom_css_and_js():
             div[role="radiogroup"] label[data-checked="true"] p { color: #F0C96A !important; -webkit-text-fill-color: #F0C96A !important; }
 
             /* INPUT TEXT FIXES & AUTOFILL FIX */
-            .stTextInput label p, .stChatInput label p { color: #C9A84C !important; font-size: 15px !important; font-weight: 700 !important; }
+            .stTextInput label p, .stChatInput label p, .stTextArea label p { color: #C9A84C !important; font-size: 15px !important; font-weight: 700 !important; }
             .stTextInput input, .stChatInput textarea, .stTextArea textarea { background-color: #0D1F3C !important; color: #FFFFFF !important; -webkit-text-fill-color: #FFFFFF !important; caret-color: #F0C96A !important; font-weight: 600 !important; border: 1.5px solid rgba(201,168,76,0.5) !important; border-radius: 16px !important; padding: 15px !important; }
             .stChatInput textarea::placeholder, .stTextInput input::placeholder, .stTextArea textarea::placeholder { color: rgba(255,255,255,0.5) !important; -webkit-text-fill-color: rgba(255,255,255,0.5) !important; }
             .stTextInput input:-webkit-autofill { -webkit-box-shadow: 0 0 0 30px #0D1F3C inset !important; -webkit-text-fill-color: #FFFFFF !important; transition: background-color 5000s ease-in-out 0s; }
 
             /* RESULT CARDS FIX */
-            .result-card { background: linear-gradient(145deg, rgba(15,28,58,0.9), rgba(8,16,38,0.95)); border: 1px solid rgba(201,168,76,0.3); border-left: 4px solid #F0C96A; border-radius: 16px; padding: 30px 35px; box-shadow: 0 8px 32px rgba(0,0,0,0.5); margin-bottom: 25px; text-align: left; overflow: hidden; max-width: 100%; }
-            .result-adhigaaram { display: inline-block; background: rgba(201,168,76,0.15); border: 1px solid rgba(201,168,76,0.3); border-radius: 8px; padding: 8px 16px; font-size: 14.5px; font-weight: 700; color: #F0C96A !important; margin-bottom: 15px; letter-spacing: 0.5px; }
+            .result-card { background: linear-gradient(145deg, rgba(15,28,58,0.9), rgba(8,16,38,0.95)); border: 1px solid rgba(201,168,76,0.3); border-left: 4px solid #F0C96A; border-radius: 16px; padding: 30px 35px; box-shadow: 0 8px 32px rgba(0,0,0,0.5); margin-bottom: 25px; text-align: left; overflow: hidden; max-width: 100%; box-sizing: border-box; }
+            .result-adhigaaram { display: inline-block; background: rgba(201,168,76,0.15); border: 1px solid rgba(201,168,76,0.3); border-radius: 8px; padding: 8px 16px; font-size: 14.5px; font-weight: 700; color: #F0C96A !important; margin-bottom: 15px; letter-spacing: 0.5px; max-width: 100%; box-sizing: border-box; word-wrap: break-word; }
             .verdict-text { font-size: 17px !important; color: #FFFFFF !important; line-height: 1.9 !important; margin-top: 10px; }
             .kural-meaning { margin-top: 20px; padding-top: 20px; border-top: 1px solid rgba(201,168,76,0.2); font-size: 16.5px; color: rgba(255,255,255,0.9) !important; line-height: 1.9; letter-spacing: 0.3px;}
             .card-advice, .card-solution, .card-warning { padding: 30px !important; line-height: 1.9; margin-top: 15px; margin-bottom: 25px;}
@@ -178,7 +185,7 @@ def inject_custom_css_and_js():
             .venba-eng .kural-line1, .venba-eng .kural-line2 { font-size: clamp(14px, 4vw, 20px); white-space: normal !important; word-wrap: break-word !important; }
             
             /* PERCENTAGES */
-            .percentage-container { display: flex; flex-wrap: wrap; justify-content: space-around; background: rgba(13,28,56,0.8); border: 1px solid rgba(201,168,76,0.3); border-radius: 16px; padding: 15px; margin-bottom: 20px; }
+            .percentage-container { display: flex; flex-wrap: wrap; justify-content: space-around; background: rgba(13,28,56,0.8); border: 1px solid rgba(201,168,76,0.3); border-radius: 16px; padding: 15px; margin-bottom: 20px; box-sizing: border-box; }
             .percentage-item { font-size: 15px; font-weight: 700; margin: 5px; color: #FFFFFF !important; padding: 5px 10px; border-radius: 8px; background: rgba(255,255,255,0.05); border: 1px solid rgba(201,168,76,0.2);}
             
             /* CHAT & BOTTOM BLOCKS */
@@ -187,14 +194,20 @@ def inject_custom_css_and_js():
             [data-testid="stBottomBlock"] { background: transparent !important; border: none !important; padding-bottom: 80px !important; margin-top: 30px;}
             [data-testid="stBottomBlock"] > div, .stChatInputContainer { background: transparent !important; }
             .stButton button { background: linear-gradient(135deg, #F0C96A, #C9A84C) !important; color: #050D1F !important; -webkit-text-fill-color: #050D1F !important; font-weight: 800 !important; font-size: 16px !important; border: none !important; border-radius: 12px !important; padding: 10px 25px !important; box-shadow: 0 8px 20px rgba(201,168,76,0.3) !important; width: 100%; }
-            .footer-nav { position: fixed; left: 0; bottom: 0; width: 100%; height: 50px; background: #050D1F; border-top: 1px solid rgba(201,168,76,0.3); color: #C9A84C; text-align: center; display: flex; flex-direction: column; justify-content: center; z-index: 2000;}
-            div.block-container { padding-top: 2rem; padding-bottom: 120px; position: relative; z-index: 10; }
+            .footer-nav { position: fixed; left: 0; bottom: 0; width: 100%; min-height: 50px; height: auto; padding: 8px 12px; box-sizing: border-box; background: #050D1F; border-top: 1px solid rgba(201,168,76,0.3); color: #C9A84C; text-align: center; display: flex; flex-direction: column; justify-content: center; z-index: 2000;}
+            .footer-nav p { margin: 0 !important; font-size: 13px; line-height: 1.4; }
+            div.block-container { padding-top: 2rem; padding-bottom: 130px; position: relative; z-index: 10; }
 
             @media (max-width: 768px) {
-                .modal-box { width: 95%; padding: 20px; }
+                div.block-container { padding-left: 1rem !important; padding-right: 1rem !important; padding-bottom: 140px !important; }
+                .modal-box { width: 95%; padding: 20px; max-height: 85vh; overflow-y: auto; }
                 .modal-box h3 { font-size: 18px !important; }
                 .modal-box p, .modal-box span { font-size: 13px !important; }
-                .result-card { padding: 18px 12px; border-radius: 12px; margin-bottom: 20px; overflow: hidden; width: 100%; max-width: 100vw; }
+                .result-card { padding: 18px 14px; border-radius: 12px; margin-bottom: 20px; overflow: hidden; width: 100%; max-width: 100%; box-sizing: border-box; }
+                .card-advice, .card-solution, .card-warning { padding: 18px 14px !important; }
+                .result-adhigaaram { font-size: 13px; padding: 6px 12px; }
+                .verdict-text { font-size: 15.5px !important; line-height: 1.8 !important; }
+                .kural-meaning { font-size: 15px; line-height: 1.8; }
                 div[role="radiogroup"] { padding: 10px; gap: 8px; }
                 div[role="radiogroup"] label { padding: 10px 10px !important; flex-grow: 1; text-align: center; }
                 div[role="radiogroup"] label p, div[role="radiogroup"] label span { font-size: 12px !important; }
@@ -206,6 +219,8 @@ def inject_custom_css_and_js():
                 .venba-tamil .kural-line1, .venba-tamil .kural-line2 { font-size: clamp(11px, 3.3vw, 16px) !important; letter-spacing: -0.1px !important; white-space: nowrap !important; padding-right: 20px !important; margin: 0 !important; display: block; width: max-content !important; }
                 .stChatInput textarea, .stTextInput input, .stTextArea textarea { font-size: 14px !important; }
                 [data-testid="stChatMessage"] { padding: 15px 12px !important; }
+                .percentage-item { font-size: 13.5px; }
+                .footer-nav p { font-size: 11px !important; }
             }
         </style>
     """, unsafe_allow_html=True)
@@ -296,16 +311,21 @@ def get_rotating_facts_html():
         .fact-box {
             background: rgba(201,168,76,0.15); 
             border-left: 4px solid #F0C96A; 
-            padding: 15px 20px; 
+            padding: 14px 16px; 
             border-radius: 8px; 
             box-sizing: border-box;
             display: flex;
             flex-direction: column;
             justify-content: center;
-            min-height: 100px;
+            min-height: 115px;
         }
-        .title { color: #F0C96A; font-weight: bold; font-size: 15px; margin-bottom: 8px; }
-        .content { color: #FFFFFF; font-size: 14.5px; line-height: 1.6; transition: opacity 0.5s ease-in-out; }
+        .title { color: #F0C96A; font-weight: bold; font-size: 14.5px; margin-bottom: 6px; }
+        .content { color: #FFFFFF; font-size: 14px; line-height: 1.55; transition: opacity 0.5s ease-in-out; }
+        @media (max-width: 480px) {
+            .fact-box { padding: 12px 14px; min-height: 120px; }
+            .title { font-size: 13.5px; }
+            .content { font-size: 13px; line-height: 1.5; }
+        }
     </style>
     </head>
     <body>
@@ -352,7 +372,7 @@ def get_ai_response(prompt_text):
         for key_name in key_list:
             try:
                 api_key = st.secrets.get(key_name)
-                if not api_key: 
+                if not api_key:
                     continue
                 genai.configure(api_key=api_key)
                 temp_model = genai.GenerativeModel("gemini-2.5-flash")
@@ -367,10 +387,40 @@ def get_ai_response(prompt_text):
                     continue
     return None
 
+def transcribe_voice_with_gemini(audio_bytes, lang_mode, mime_type="audio/wav"):
+    key_list = ["key1", "key2", "key3", "key4", "key5"]
+    if lang_mode == "தமிழ்":
+        stt_prompt = "இந்த ஆடியோவில் பேசப்பட்டதை மட்டும் துல்லியமாக தமிழ் எழுத்துகளில் எழுதவும். கூடுதல் விளக்கம் எதுவும் வேண்டாம்."
+    else:
+        stt_prompt = "Transcribe this audio accurately into English text only. Do not add any extra commentary."
+    for attempt in range(2):
+        for key_name in key_list:
+            try:
+                api_key = st.secrets.get(key_name)
+                if not api_key:
+                    continue
+                genai.configure(api_key=api_key)
+                temp_model = genai.GenerativeModel("gemini-2.5-flash")
+                response = temp_model.generate_content([
+                    stt_prompt,
+                    {"mime_type": mime_type, "data": audio_bytes}
+                ])
+                if response and response.text:
+                    return response.text.strip()
+            except Exception as e:
+                error_str = str(e).lower()
+                if "429" in error_str or "quota" in error_str or "exhausted" in error_str:
+                    time.sleep(2)
+                    continue
+                else:
+                    continue
+    return ""
+
 @st.cache_data
 def load_data():
     file_path = 'thirukkural.json'
-    if not os.path.exists(file_path): return []
+    if not os.path.exists(file_path):
+        return []
     try:
         with open(file_path, 'r', encoding='utf-8') as f:
             data = json.load(f)
@@ -393,7 +443,8 @@ def extract_json_from_text(text):
             json_str = json_str.replace('\n', ' ').replace('\r', '')
             return json.loads(json_str, strict=False)
         return None
-    except: return None
+    except:
+        return None
 
 def format_strict_venba(line1, line2):
     full_text = str(line1).strip() + " " + str(line2).strip()
@@ -405,7 +456,8 @@ def format_strict_venba(line1, line2):
 def get_kural_from_local(kural_no, lang_mode):
     try:
         k_no = int(str(kural_no).strip()) if kural_no else 1
-        if k_no < 1 or k_no > 1330: k_no = 1
+        if k_no < 1 or k_no > 1330:
+            k_no = 1
         
         for k in kurals_list:
             if int(k.get('Number', k.get('number', k.get('KuralNo', 0)))) == k_no:
@@ -600,10 +652,12 @@ def get_adhigaaram_info(kural_no, lang_mode):
     return "", ""
 
 if selected_option in ["🔍 குறள் தேடல்", "🔍 Kural Search"]:
-    if "search_limit" not in st.session_state: st.session_state.search_limit = 10
+    if "search_limit" not in st.session_state:
+        st.session_state.search_limit = 10
     search_term = st.text_input("தேட வேண்டிய சொல் / Search Keyword:", placeholder=placeholder_text)
     
-    if st.button(btn_search): st.session_state.search_limit = 10 
+    if st.button(btn_search):
+        st.session_state.search_limit = 10 
 
     if kurals_list and search_term:
         term = search_term.strip().lower()
@@ -665,43 +719,44 @@ if selected_option in ["🔍 குறள் தேடல்", "🔍 Kural Searc
 """, unsafe_allow_html=True)
 
 # ==================================================
-# 2. VERDICT 
+# 2. VERDICT (VOICE-TO-TEXT FIXED)
 # ==================================================
 elif selected_option in ["⚖️ சூழல் தீர்வு", "⚖️ AI Verdict"]:
-    
-    st.markdown(f"<p style='color:#F0C96A; font-weight:bold; font-size:15px;'>{'🎤 உங்கள் குழப்பத்தை குரல் மூலம் கூறுக:' if lang == 'தமிழ்' else '🎤 Speak your situation:'}</p>", unsafe_allow_html=True)
-    
-    col1, col2 = st.columns([1, 8])
-    with col1:
-        spoken_verdict = speech_to_text(
-            start_prompt="🎙️", 
-            stop_prompt="🛑", 
-            language='ta-IN' if lang == "தமிழ்" else 'en-US', 
-            use_container_width=True, 
-            just_once=True, 
-            key='STT_verdict'
-        )
-    with col2:
-        st.markdown("<p style='font-size:13px; color:gray; margin-top: 10px;'><i>(மைக் ஐகானை கிளிக் செய்து பேசவும்)</i></p>", unsafe_allow_html=True)
+    if "verdict_box" not in st.session_state:
+        st.session_state["verdict_box"] = ""
+    if "last_verdict_audio" not in st.session_state:
+        st.session_state["last_verdict_audio"] = None
 
-    if "verdict_input_val" not in st.session_state:
-        st.session_state["verdict_input_val"] = ""
+    verdict_audio = st.audio_input(
+        "🎙️ உங்கள் குழப்பத்தை குரல் மூலம் கூறுக:" if lang == "தமிழ்" else "🎙️ Speak your situation:",
+        key="verdict_mic"
+    )
+    if verdict_audio is None:
+        st.session_state["last_verdict_audio"] = None
+    else:
+        audio_bytes = verdict_audio.getvalue()
+        if audio_bytes and audio_bytes != st.session_state["last_verdict_audio"]:
+            st.session_state["last_verdict_audio"] = audio_bytes
+            mime_type = getattr(verdict_audio, "type", None) or "audio/wav"
+            with st.spinner("🎙️ குரலை எழுத்தாக மாற்றுகிறது..." if lang == "தமிழ்" else "🎙️ Transcribing voice..."):
+                spoken_text = transcribe_voice_with_gemini(audio_bytes, lang, mime_type)
+                if spoken_text:
+                    st.session_state["verdict_box"] = spoken_text
+                else:
+                    st.warning("குரலை அடையாளம் காண முடியவில்லை. மீண்டும் பேசவும்." if lang == "தமிழ்" else "Could not recognize voice. Please try again.")
 
-    if spoken_verdict:
-        st.session_state["verdict_input_val"] = spoken_verdict
-
-    user_input = st.text_area("அல்லது இங்கே தட்டச்சு செய்யவும் / Or type here:", value=st.session_state["verdict_input_val"], height=80)
+    user_input = st.text_area("அல்லது இங்கே தட்டச்சு செய்யவும் / Or type here:", key="verdict_box", height=80)
     
     if st.button(btn_verdict):
-        if not user_input: st.warning("Please type or speak your question.")
+        if not user_input.strip():
+            st.warning("Please type or speak your question.")
         else:
-            st.session_state["verdict_input_val"] = "" 
             simulate_traffic_control(lang)
             
             # --- 🌟 Rotating Facts Loading Animation 🌟 ---
             fact_placeholder = st.empty()
             with fact_placeholder:
-                components.html(get_rotating_facts_html(), height=120)
+                components.html(get_rotating_facts_html(), height=145)
 
             with st.spinner("📜 Analyzing your situation..."):
                 try:
@@ -751,8 +806,10 @@ Format: {{"verdict": "சூழலுக்கான உங்களின் �
                         
                         dynamic_ui_html = ""
                         verdict_text = res.get('verdict', '')
-                        if lang == "தமிழ்": audio_text = f"அறிவுரை: {verdict_text}. "
-                        else: audio_text = f"Advice: {verdict_text}. "
+                        if lang == "தமிழ்":
+                            audio_text = f"அறிவுரை: {verdict_text}. "
+                        else:
+                            audio_text = f"Advice: {verdict_text}. "
                             
                         arm, prl, inb = int(res.get('aram', 34)), int(res.get('porul', 33)), int(res.get('inbam', 33))
                         
@@ -761,8 +818,10 @@ Format: {{"verdict": "சூழலுக்கான உங்களின் �
 <span class="percentage-item" style="color:#F0C96A !important;">{lbl_porul}: {prl}%</span>
 <span class="percentage-item" style="color:#FF8A80 !important;">{lbl_inbam}: {inb}%</span>
 </div>"""
-                        if lang == "தமிழ்": audio_text += f" இதில், அறம் {arm} சதவிகிதம், பொருள் {prl} சதவிகிதம், இன்பம் {inb} சதவிகிதம் உள்ளது."
-                        else: audio_text += f" In this, Virtue is {arm} percent, Wealth is {prl} percent, and Joy is {inb} percent."
+                        if lang == "தமிழ்":
+                            audio_text += f" இதில், அறம் {arm} சதவிகிதம், பொருள் {prl} சதவிகிதம், இன்பம் {inb} சதவிகிதம் உள்ளது."
+                        else:
+                            audio_text += f" In this, Virtue is {arm} percent, Wealth is {prl} percent, and Joy is {inb} percent."
                         
                         unique_id = f"audio_verdict_{int(time.time())}"
                         audio_player_html = generate_edge_tts_audio(audio_text, lang, unique_id)
@@ -791,7 +850,7 @@ Format: {{"verdict": "சூழலுக்கான உங்களின் �
                     st.error(f"Error: {e}")
 
 # ==================================================
-# 3. AI MENTOR 
+# 3. AI MENTOR (VOICE-TO-TEXT FIXED)
 # ==================================================
 elif selected_option in ["🤖 AI வள்ளுவர்", "🤖 AI Mentor"]:
     init_msg = "உங்களால் தீர்க்க முடியாத மனப்போராட்டங்களைச் சொல்லுங்கள். அதற்கான அறிவுரை, தீர்வு மற்றும் செயல்படாவிடில் வரும் அபாயங்களை அறிந்துகொள்ளுங்கள்..." if lang == "தமிழ்" else "Greetings! I am AI Valluvar. Ask your questions to get wisdom from Thirukkural..."
@@ -803,15 +862,16 @@ elif selected_option in ["🤖 AI வள்ளுவர்", "🤖 AI Mentor"]:
         role = "assistant" if msg["role"] == "assistant" else "user"
         with st.chat_message(role):
             if role == "assistant" and "{" in msg["content"]:
-                 r = extract_json_from_text(msg["content"])
-                 if r:
-                     venba_class = "venba-eng" if lang == "English" else "venba-tamil"
-                     local_data = msg.get("kural_data")
-                     if not local_data: local_data = get_kural_from_local(r.get('kural_number', 1), lang)
-                     kural_line2_html = f'<div class="kural-line2">{local_data["line2"]}</div>' if local_data["line2"] else ''
-                     ai_chap = r.get('adhigaaram', 'அதிகாரம்')
-                     
-                     st.markdown(f"""
+                r = extract_json_from_text(msg["content"])
+                if r:
+                    venba_class = "venba-eng" if lang == "English" else "venba-tamil"
+                    local_data = msg.get("kural_data")
+                    if not local_data:
+                        local_data = get_kural_from_local(r.get('kural_number', 1), lang)
+                    kural_line2_html = f'<div class="kural-line2">{local_data["line2"]}</div>' if local_data["line2"] else ''
+                    ai_chap = r.get('adhigaaram', 'அதிகாரம்')
+                    
+                    st.markdown(f"""
 <div class="result-card card-advice">
 <div class="result-adhigaaram">{lbl_advice}</div><div class="verdict-text">{r.get('verdict')}</div>
 </div>
@@ -830,37 +890,47 @@ elif selected_option in ["🤖 AI வள்ளுவர்", "🤖 AI Mentor"]:
 </div>
 {msg.get("audio_html", "")}
 """, unsafe_allow_html=True)
-                 else: st.write(msg["content"])
-            else: st.write(msg["content"])
+                else:
+                    st.write(msg["content"])
+            else:
+                st.write(msg["content"])
 
     st.markdown("---")
-    st.markdown(f"<p style='color:#F0C96A; font-weight:bold; font-size:15px;'>{'🎤 வள்ளுவரிடம் குரல் மூலம் கேட்க:' if lang == 'தமிழ்' else '🎤 Speak to Valluvar:'}</p>", unsafe_allow_html=True)
-    
-    col_m1, col_m2 = st.columns([1, 8])
-    with col_m1:
-        spoken_mentor = speech_to_text(
-            start_prompt="🎙️", 
-            stop_prompt="🛑", 
-            language='ta-IN' if lang == "தமிழ்" else 'en-US', 
-            use_container_width=True, 
-            just_once=True, 
-            key='STT_mentor'
-        )
-    with col_m2:
-        st.markdown("<p style='font-size:13px; color:gray; margin-top: 10px;'><i>(மைக் ஐகானை கிளிக் செய்து பேசவும்)</i></p>", unsafe_allow_html=True)
+    if "mentor_box" not in st.session_state:
+        st.session_state["mentor_box"] = ""
+    if "clear_mentor_box" not in st.session_state:
+        st.session_state["clear_mentor_box"] = False
+    if "last_mentor_audio" not in st.session_state:
+        st.session_state["last_mentor_audio"] = None
 
-    if "mentor_input_val" not in st.session_state:
-        st.session_state["mentor_input_val"] = ""
+    if st.session_state["clear_mentor_box"]:
+        st.session_state["mentor_box"] = ""
+        st.session_state["clear_mentor_box"] = False
 
-    if spoken_mentor:
-        st.session_state["mentor_input_val"] = spoken_mentor
+    mentor_audio = st.audio_input(
+        "🎙️ வள்ளுவரிடம் குரல் மூலம் கேட்க:" if lang == "தமிழ்" else "🎙️ Speak to Valluvar:",
+        key="mentor_mic"
+    )
+    if mentor_audio is None:
+        st.session_state["last_mentor_audio"] = None
+    else:
+        audio_bytes = mentor_audio.getvalue()
+        if audio_bytes and audio_bytes != st.session_state["last_mentor_audio"]:
+            st.session_state["last_mentor_audio"] = audio_bytes
+            mime_type = getattr(mentor_audio, "type", None) or "audio/wav"
+            with st.spinner("🎙️ குரலை எழுத்தாக மாற்றுகிறது..." if lang == "தமிழ்" else "🎙️ Transcribing voice..."):
+                spoken_text = transcribe_voice_with_gemini(audio_bytes, lang, mime_type)
+                if spoken_text:
+                    st.session_state["mentor_box"] = spoken_text
+                else:
+                    st.warning("குரலை அடையாளம் காண முடியவில்லை. மீண்டும் பேசவும்." if lang == "தமிழ்" else "Could not recognize voice. Please try again.")
 
-    prompt_val = st.text_area("கேள்வியை தட்டச்சு செய்யவும் / Type your question:", value=st.session_state["mentor_input_val"], height=80)
+    prompt_val = st.text_area("கேள்வியை தட்டச்சு செய்யவும் / Type your question:", key="mentor_box", height=80)
 
     if st.button("அனுப்பு / Send", key="send_mentor_btn"):
-        if prompt_val:
-            st.session_state.messages.append({"role": "user", "content": prompt_val})
-            st.session_state["mentor_input_val"] = "" 
+        if prompt_val.strip():
+            st.session_state.messages.append({"role": "user", "content": prompt_val.strip()})
+            st.session_state["clear_mentor_box"] = True
             st.rerun()
 
     if st.session_state.messages[-1]["role"] == "user":
@@ -870,7 +940,7 @@ elif selected_option in ["🤖 AI வள்ளுவர்", "🤖 AI Mentor"]:
             # --- 🌟 Rotating Facts Loading Animation 🌟 ---
             fact_placeholder = st.empty()
             with fact_placeholder:
-                components.html(get_rotating_facts_html(), height=120)
+                components.html(get_rotating_facts_html(), height=145)
 
             with st.spinner("📜 வள்ளுவர் is thinking..."):
                 try:
