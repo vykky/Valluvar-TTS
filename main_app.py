@@ -14,7 +14,6 @@ import asyncio
 import edge_tts
 import tempfile
 import base64
-from streamlit_mic_recorder import mic_recorder
 
 # --- PAGE CONFIGURATION ---
 st.set_page_config(
@@ -23,6 +22,456 @@ st.set_page_config(
     layout="centered",
     initial_sidebar_state="collapsed"
 )
+
+# ==========================================
+# CUSTOM ROUND MIC + LIVE WAVEFORM COMPONENT
+# ==========================================
+VOICE_MIC_HTML = r"""
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<style>
+    * { box-sizing: border-box; }
+    html, body {
+        margin: 0;
+        padding: 0;
+        background: transparent;
+        overflow: hidden;
+        font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+    .mic-wrapper {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 4px 2px;
+        min-height: 60px;
+    }
+    .mic-btn {
+        width: 52px;
+        height: 52px;
+        min-width: 52px;
+        border-radius: 50%;
+        border: 2px solid rgba(255, 255, 255, 0.75);
+        background: rgba(255, 255, 255, 0.12);
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        transition: all 0.25s ease;
+        outline: none;
+        padding: 0;
+        -webkit-tap-highlight-color: transparent;
+    }
+    .mic-btn:hover {
+        background: rgba(240, 201, 106, 0.22);
+        border-color: #F0C96A;
+        transform: scale(1.05);
+    }
+    .mic-btn.recording {
+        background: rgba(255, 75, 75, 0.28);
+        border-color: #FF6B6B;
+        box-shadow: 0 0 0 0 rgba(255, 107, 107, 0.65);
+        animation: pulseRing 1.4s infinite;
+    }
+    .mic-btn.processing {
+        opacity: 0.7;
+        cursor: wait;
+    }
+    @keyframes pulseRing {
+        0% { box-shadow: 0 0 0 0 rgba(255, 107, 107, 0.65); }
+        70% { box-shadow: 0 0 0 12px rgba(255, 107, 107, 0); }
+        100% { box-shadow: 0 0 0 0 rgba(255, 107, 107, 0); }
+    }
+    .mic-btn svg {
+        width: 26px;
+        height: 26px;
+        fill: #FFFFFF;
+        display: block;
+    }
+    .right-area {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        min-width: 0;
+        flex: 1;
+    }
+    .hint-text {
+        color: rgba(255, 255, 255, 0.85);
+        font-size: 13.5px;
+        font-weight: 500;
+        line-height: 1.35;
+    }
+    .error-text {
+        color: #FF8A80;
+        font-size: 12.5px;
+        font-weight: 600;
+        line-height: 1.35;
+        display: none;
+        margin-top: 2px;
+    }
+    .wave-container {
+        display: none;
+        align-items: center;
+        gap: 10px;
+    }
+    .wave-container.active {
+        display: flex;
+    }
+    #waveCanvas {
+        width: 170px;
+        max-width: 55vw;
+        height: 44px;
+        display: block;
+    }
+    .stop-hint {
+        color: #F0C96A;
+        font-size: 12px;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+</style>
+</head>
+<body>
+<div class="mic-wrapper">
+    <button id="micBtn" class="mic-btn" type="button" aria-label="Click to Speak">
+        <svg id="micIcon" viewBox="0 0 24 24">
+            <path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.91-3c-.49 0-.9.36-.98.85C16.52 14.2 14.47 16 12 16s-4.52-1.8-4.93-4.15c-.08-.49-.49-.85-.98-.85-.61 0-1.09.54-1 1.14.49 3 2.89 5.35 5.91 5.78V20c0 .55.45 1 1 1s1-.45 1-1v-2.08c3.02-.43 5.42-2.78 5.91-5.78.1-.6-.39-1.14-1-1.14z"/>
+        </svg>
+        <svg id="stopIcon" viewBox="0 0 24 24" style="display:none;">
+            <rect x="6" y="6" width="12" height="12" rx="2.5" fill="#FFFFFF"/>
+        </svg>
+    </button>
+
+    <div class="right-area">
+        <div id="hintText" class="hint-text">(Click &amp; Speak / கிளிக் செய்து பேசவும்)</div>
+        <div id="waveContainer" class="wave-container">
+            <canvas id="waveCanvas" width="170" height="44"></canvas>
+            <span id="stopHint" class="stop-hint">Stop</span>
+        </div>
+        <div id="errorText" class="error-text"></div>
+    </div>
+</div>
+
+<script>
+    const micBtn = document.getElementById("micBtn");
+    const micIcon = document.getElementById("micIcon");
+    const stopIcon = document.getElementById("stopIcon");
+    const hintText = document.getElementById("hintText");
+    const waveContainer = document.getElementById("waveContainer");
+    const stopHint = document.getElementById("stopHint");
+    const errorText = document.getElementById("errorText");
+    const canvas = document.getElementById("waveCanvas");
+    const ctx = canvas.getContext("2d");
+
+    let cfg = {
+        hint: "(Click & Speak / கிளிக் செய்து பேசவும்)",
+        stopHint: "நிறுத்த கிளிக் செய்க",
+        processing: "குரலை எழுத்தாக மாற்றுகிறது...",
+        errPerm: "மைக் அனுமதி தேவை (Browser-ல் Allow கொடுத்து மீண்டும் கிளிக் செய்க)"
+    };
+
+    let isRecording = false;
+    let isProcessing = false;
+    let mediaStream = null;
+    let mediaRecorder = null;
+    let audioCtx = null;
+    let analyser = null;
+    let animId = null;
+    let chunks = [];
+
+    function sendMsg(type, payload) {
+        window.parent.postMessage(Object.assign({ isStreamlitMessage: true, type: type }, payload || {}), "*");
+    }
+
+    function updateHeight() {
+        const h = Math.max(66, document.body.scrollHeight + 4);
+        sendMsg("streamlit:setFrameHeight", { height: h });
+    }
+
+    window.addEventListener("message", function(event) {
+        const data = event.data;
+        if (!data || data.type !== "streamlit:render") return;
+        if (data.args) {
+            if (data.args.hint) cfg.hint = data.args.hint;
+            if (data.args.stop_hint) cfg.stopHint = data.args.stop_hint;
+            if (data.args.processing) cfg.processing = data.args.processing;
+            if (data.args.err_perm) cfg.errPerm = data.args.err_perm;
+        }
+        if (!isRecording) {
+            isProcessing = false;
+            micBtn.classList.remove("processing");
+            hintText.textContent = cfg.hint;
+            hintText.style.display = "block";
+            waveContainer.classList.remove("active");
+            stopHint.textContent = cfg.stopHint;
+        }
+        updateHeight();
+    });
+
+    function showError(msg) {
+        errorText.textContent = msg;
+        errorText.style.display = "block";
+        updateHeight();
+    }
+
+    function clearError() {
+        errorText.textContent = "";
+        errorText.style.display = "none";
+    }
+
+    function drawWave() {
+        if (!isRecording || !analyser) return;
+        animId = requestAnimationFrame(drawWave);
+        const bufLen = analyser.frequencyBinCount;
+        const dataArray = new Uint8Array(bufLen);
+        analyser.getByteFrequencyData(dataArray);
+
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        const barCount = 24;
+        const gap = 3;
+        const barWidth = Math.floor((canvas.width - (barCount - 1) * gap) / barCount);
+        const centerY = canvas.height / 2;
+
+        for (let i = 0; i < barCount; i++) {
+            const idx = Math.floor((i * bufLen) / barCount);
+            const val = dataArray[idx] / 255.0;
+            const barHeight = Math.max(4, val * (canvas.height - 6));
+            const x = i * (barWidth + gap);
+            const y = centerY - barHeight / 2;
+
+            ctx.fillStyle = val > 0.35 ? "#F0C96A" : "rgba(255, 255, 255, 0.85)";
+            ctx.beginPath();
+            if (ctx.roundRect) {
+                ctx.roundRect(x, y, barWidth, barHeight, 3);
+            } else {
+                ctx.rect(x, y, barWidth, barHeight);
+            }
+            ctx.fill();
+        }
+    }
+
+    function downsampleBuffer(buffer, inputRate, outputRate) {
+        if (outputRate >= inputRate) return buffer;
+        const ratio = inputRate / outputRate;
+        const newLength = Math.round(buffer.length / ratio);
+        const result = new Float32Array(newLength);
+        let offsetResult = 0;
+        let offsetBuffer = 0;
+        while (offsetResult < result.length) {
+            const nextOffsetBuffer = Math.round((offsetResult + 1) * ratio);
+            let accum = 0, count = 0;
+            for (let i = offsetBuffer; i < nextOffsetBuffer && i < buffer.length; i++) {
+                accum += buffer[i];
+                count++;
+            }
+            result[offsetResult] = count > 0 ? accum / count : 0;
+            offsetResult++;
+            offsetBuffer = nextOffsetBuffer;
+        }
+        return result;
+    }
+
+    function encodeWAV(samples, sampleRate) {
+        const buffer = new ArrayBuffer(44 + samples.length * 2);
+        const view = new DataView(buffer);
+        function writeStr(offset, str) {
+            for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+        }
+        writeStr(0, "RIFF");
+        view.setUint32(4, 36 + samples.length * 2, true);
+        writeStr(8, "WAVE");
+        writeStr(12, "fmt ");
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true);
+        view.setUint16(22, 1, true);
+        view.setUint32(24, sampleRate, true);
+        view.setUint32(28, sampleRate * 2, true);
+        view.setUint16(32, 2, true);
+        view.setUint16(34, 16, true);
+        writeStr(36, "data");
+        view.setUint32(40, samples.length * 2, true);
+
+        let offset = 44;
+        for (let i = 0; i < samples.length; i++, offset += 2) {
+            const s = Math.max(-1, Math.min(1, samples[i]));
+            view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+        }
+        return buffer;
+    }
+
+    function arrayBufferToBase64(buffer) {
+        let binary = "";
+        const bytes = new Uint8Array(buffer);
+        const chunkSize = 8192;
+        for (let i = 0; i < bytes.length; i += chunkSize) {
+            const chunk = bytes.subarray(i, i + chunkSize);
+            binary += String.fromCharCode.apply(null, chunk);
+        }
+        return btoa(binary);
+    }
+
+    function sendAudioToPython(b64, mime) {
+        sendMsg("streamlit:setComponentValue", {
+            value: { b64: b64, mime: mime, id: String(Date.now()) },
+            dataType: "json"
+        });
+    }
+
+    async function processBlob(blob) {
+        try {
+            const arrayBuf = await blob.arrayBuffer();
+            const decodeCtx = new (window.AudioContext || window.webkitAudioContext)();
+            const decoded = await decodeCtx.decodeAudioData(arrayBuf.slice(0));
+            const channelData = decoded.getChannelData(0);
+            const targetRate = 16000;
+            const downsampled = downsampleBuffer(channelData, decoded.sampleRate, targetRate);
+            const wavBuf = encodeWAV(downsampled, targetRate);
+            try { await decodeCtx.close(); } catch (e) {}
+            sendAudioToPython(arrayBufferToBase64(wavBuf), "audio/wav");
+        } catch (err) {
+            const reader = new FileReader();
+            reader.onloadend = function() {
+                const res = reader.result || "";
+                const b64 = res.indexOf(",") !== -1 ? res.split(",")[1] : "";
+                const cleanMime = (blob.type || "audio/webm").split(";")[0];
+                if (b64) {
+                    sendAudioToPython(b64, cleanMime);
+                } else {
+                    isProcessing = false;
+                    micBtn.classList.remove("processing");
+                    hintText.textContent = cfg.hint;
+                }
+            };
+            reader.readAsDataURL(blob);
+        }
+    }
+
+    async function startRecording() {
+        clearError();
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+            showError(cfg.errPerm);
+            return;
+        }
+        try {
+            mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+            chunks = [];
+
+            let options = {};
+            const candidates = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"];
+            if (window.MediaRecorder && MediaRecorder.isTypeSupported) {
+                for (let i = 0; i < candidates.length; i++) {
+                    if (MediaRecorder.isTypeSupported(candidates[i])) {
+                        options = { mimeType: candidates[i] };
+                        break;
+                    }
+                }
+            }
+
+            mediaRecorder = new MediaRecorder(mediaStream, options);
+            mediaRecorder.ondataavailable = function(e) {
+                if (e.data && e.data.size > 0) chunks.push(e.data);
+            };
+            mediaRecorder.onstop = function() {
+                const blobType = (mediaRecorder && mediaRecorder.mimeType) || "audio/webm";
+                const blob = new Blob(chunks, { type: blobType });
+                if (blob.size > 100) {
+                    processBlob(blob);
+                } else {
+                    isProcessing = false;
+                    micBtn.classList.remove("processing");
+                    hintText.textContent = cfg.hint;
+                    hintText.style.display = "block";
+                }
+            };
+
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === "suspended") await audioCtx.resume();
+            const source = audioCtx.createMediaStreamSource(mediaStream);
+            analyser = audioCtx.createAnalyser();
+            analyser.fftSize = 64;
+            analyser.smoothingTimeConstant = 0.72;
+            source.connect(analyser);
+
+            mediaRecorder.start();
+            isRecording = true;
+
+            micBtn.classList.add("recording");
+            micIcon.style.display = "none";
+            stopIcon.style.display = "block";
+            hintText.style.display = "none";
+            stopHint.textContent = cfg.stopHint;
+            waveContainer.classList.add("active");
+            drawWave();
+            updateHeight();
+        } catch (err) {
+            showError(cfg.errPerm);
+            if (mediaStream) {
+                mediaStream.getTracks().forEach(t => t.stop());
+                mediaStream = null;
+            }
+        }
+    }
+
+    function stopRecording() {
+        isRecording = false;
+        isProcessing = true;
+        if (animId) {
+            cancelAnimationFrame(animId);
+            animId = null;
+        }
+        micBtn.classList.remove("recording");
+        micBtn.classList.add("processing");
+        stopIcon.style.display = "none";
+        micIcon.style.display = "block";
+        waveContainer.classList.remove("active");
+        hintText.textContent = cfg.processing;
+        hintText.style.display = "block";
+
+        try {
+            if (mediaRecorder && mediaRecorder.state !== "inactive") {
+                mediaRecorder.stop();
+            }
+        } catch (e) {}
+        if (mediaStream) {
+            mediaStream.getTracks().forEach(t => t.stop());
+            mediaStream = null;
+        }
+        if (audioCtx) {
+            try { audioCtx.close(); } catch (e) {}
+            audioCtx = null;
+            analyser = null;
+        }
+        updateHeight();
+    }
+
+    micBtn.addEventListener("click", function() {
+        if (isProcessing) return;
+        if (isRecording) {
+            stopRecording();
+        } else {
+            startRecording();
+        }
+    });
+
+    sendMsg("streamlit:componentReady", { apiVersion: 1 });
+    updateHeight();
+</script>
+</body>
+</html>
+"""
+
+@st.cache_resource
+def load_voice_mic_component():
+    comp_dir = os.path.join(tempfile.gettempdir(), "valluvar_voice_mic_v1")
+    os.makedirs(comp_dir, exist_ok=True)
+    index_path = os.path.join(comp_dir, "index.html")
+    with open(index_path, "w", encoding="utf-8") as f:
+        f.write(VOICE_MIC_HTML)
+    return components.declare_component("valluvar_voice_mic_v1", path=comp_dir)
+
+custom_voice_mic = load_voice_mic_component()
 
 # ==========================================
 # MICROSOFT EDGE TTS (VALLUVAR NEURAL VOICE)
@@ -145,11 +594,12 @@ def inject_custom_css_and_js():
             ul[role="listbox"] li, div[role="listbox"] li { background-color: #050D1F !important; color: #FFFFFF !important; -webkit-text-fill-color: #FFFFFF !important; font-weight: 700 !important; font-size: 16px !important; padding: 12px 18px !important; }
             ul[role="listbox"] li:hover, ul[role="listbox"] li[aria-selected="true"], div[role="listbox"] li:hover { background-color: #152A5A !important; color: #F0C96A !important; -webkit-text-fill-color: #F0C96A !important; font-weight: 800 !important; }
 
-            /* MIC RECORDER CLEAN IFRAME */
-            iframe[title*="streamlit_mic_recorder"] {
+            /* CUSTOM VOICE MIC IFRAME CLEAN STYLING */
+            iframe[title*="valluvar_voice_mic"] {
                 background: transparent !important;
                 border: none !important;
-                color-scheme: dark;
+                width: 100% !important;
+                max-width: 100% !important;
             }
 
             /* RADIO BUTTONS */
@@ -737,41 +1187,43 @@ if selected_option in ["🔍 குறள் தேடல்", "🔍 Kural Searc
 """, unsafe_allow_html=True)
 
 # ==================================================
-# 2. VERDICT (MIC_RECORDER + GEMINI VOICE STT)
+# 2. VERDICT (ROUND MIC + LIVE WAVEFORM + GEMINI STT)
 # ==================================================
 elif selected_option in ["⚖️ சூழல் தீர்வு", "⚖️ AI Verdict"]:
     if "verdict_box" not in st.session_state:
         st.session_state["verdict_box"] = ""
-    if "last_verdict_audio" not in st.session_state:
-        st.session_state["last_verdict_audio"] = None
+    if "last_verdict_audio_id" not in st.session_state:
+        st.session_state["last_verdict_audio_id"] = None
 
     st.markdown(
-        f"<p style='color:#F0C96A !important; font-weight:700; font-size:15px; margin-bottom:8px;'>"
-        f"{'🎙️ உங்கள் குழப்பத்தை குரல் மூலம் கூறுக:' if lang == 'தமிழ்' else '🎙️ Speak your situation:'}</p>",
+        f"<p style='color:#F0C96A !important; font-weight:700; font-size:15px; margin-bottom:2px;'>"
+        f"{'உங்கள் குழப்பத்தை குரல் மூலம் கூறுக:' if lang == 'தமிழ்' else 'Speak your situation:'}</p>",
         unsafe_allow_html=True
     )
 
-    verdict_audio = mic_recorder(
-        start_prompt="🎙️ Click & Speak / கிளிக் செய்து பேசவும்" if lang == "தமிழ்" else "🎙️ Click & Speak",
-        stop_prompt="⏹️ Stop / நிறுத்து" if lang == "தமிழ்" else "⏹️ Stop Recording",
-        just_once=True,
-        use_container_width=False,
-        format="wav",
-        key="verdict_mic_rec"
+    verdict_rec = custom_voice_mic(
+        hint="(Click & Speak / கிளிக் செய்து பேசவும்)" if lang == "தமிழ்" else "(Click & Speak)",
+        stop_hint="நிறுத்த கிளிக் செய்க" if lang == "தமிழ்" else "Click to Stop",
+        processing="குரலை எழுத்தாக மாற்றுகிறது..." if lang == "தமிழ்" else "Transcribing voice...",
+        err_perm="மைக் அனுமதி தேவை (Browser-ல் Allow கொடுத்து மீண்டும் கிளிக் செய்க)" if lang == "தமிழ்" else "Mic permission required (Allow in browser & retry)",
+        key="verdict_voice_mic"
     )
 
-    if verdict_audio and verdict_audio.get("bytes"):
-        audio_bytes = verdict_audio["bytes"]
-        if len(audio_bytes) > 100 and audio_bytes != st.session_state["last_verdict_audio"]:
-            st.session_state["last_verdict_audio"] = audio_bytes
-            audio_fmt = verdict_audio.get("format", "wav")
-            mime_type = "audio/wav" if audio_fmt == "wav" else f"audio/{audio_fmt}"
-            with st.spinner("🎙️ குரலை எழுத்தாக மாற்றுகிறது..." if lang == "தமிழ்" else "🎙️ Transcribing voice..."):
-                spoken_text = transcribe_voice_with_gemini(audio_bytes, lang, mime_type)
-                if spoken_text:
-                    st.session_state["verdict_box"] = spoken_text
-                else:
-                    st.warning("குரலை அடையாளம் காண முடியவில்லை. மீண்டும் பேசவும்." if lang == "தமிழ்" else "Could not recognize voice. Please try again.")
+    if verdict_rec and isinstance(verdict_rec, dict) and verdict_rec.get("b64"):
+        rec_id = verdict_rec.get("id")
+        if rec_id and rec_id != st.session_state["last_verdict_audio_id"]:
+            st.session_state["last_verdict_audio_id"] = rec_id
+            try:
+                audio_bytes = base64.b64decode(verdict_rec["b64"])
+                mime_type = verdict_rec.get("mime", "audio/wav")
+                with st.spinner("🎙️ குரலை எழுத்தாக மாற்றுகிறது..." if lang == "தமிழ்" else "🎙️ Transcribing voice..."):
+                    spoken_text = transcribe_voice_with_gemini(audio_bytes, lang, mime_type)
+                    if spoken_text:
+                        st.session_state["verdict_box"] = spoken_text
+                    else:
+                        st.warning("குரலை அடையாளம் காண முடியவில்லை. மீண்டும் பேசவும்." if lang == "தமிழ்" else "Could not recognize voice. Please try again.")
+            except Exception:
+                st.warning("குரலை அடையாளம் காண முடியவில்லை. மீண்டும் பேசவும்." if lang == "தமிழ்" else "Could not recognize voice. Please try again.")
 
     user_input = st.text_area("அல்லது இங்கே தட்டச்சு செய்யவும் / Or type here:", key="verdict_box", height=80)
 
@@ -877,7 +1329,7 @@ Format: {{"verdict": "சூழலுக்கான உங்களின் �
                     st.error(f"Error: {e}")
 
 # ==================================================
-# 3. AI MENTOR (MIC_RECORDER + GEMINI VOICE STT)
+# 3. AI MENTOR (ROUND MIC + LIVE WAVEFORM + GEMINI STT)
 # ==================================================
 elif selected_option in ["🤖 AI வள்ளுவர்", "🤖 AI Mentor"]:
     init_msg = (
@@ -931,40 +1383,42 @@ elif selected_option in ["🤖 AI வள்ளுவர்", "🤖 AI Mentor"]:
         st.session_state["mentor_box"] = ""
     if "clear_mentor_box" not in st.session_state:
         st.session_state["clear_mentor_box"] = False
-    if "last_mentor_audio" not in st.session_state:
-        st.session_state["last_mentor_audio"] = None
+    if "last_mentor_audio_id" not in st.session_state:
+        st.session_state["last_mentor_audio_id"] = None
 
     if st.session_state["clear_mentor_box"]:
         st.session_state["mentor_box"] = ""
         st.session_state["clear_mentor_box"] = False
 
     st.markdown(
-        f"<p style='color:#F0C96A !important; font-weight:700; font-size:15px; margin-bottom:8px;'>"
-        f"{'🎙️ வள்ளுவரிடம் குரல் மூலம் கேட்க:' if lang == 'தமிழ்' else '🎙️ Speak to Valluvar:'}</p>",
+        f"<p style='color:#F0C96A !important; font-weight:700; font-size:15px; margin-bottom:2px;'>"
+        f"{'வள்ளுவரிடம் குரல் மூலம் கேட்க:' if lang == 'தமிழ்' else 'Speak to Valluvar:'}</p>",
         unsafe_allow_html=True
     )
 
-    mentor_audio = mic_recorder(
-        start_prompt="🎙️ Click & Speak / கிளிக் செய்து பேசவும்" if lang == "தமிழ்" else "🎙️ Click & Speak",
-        stop_prompt="⏹️ Stop / நிறுத்து" if lang == "தமிழ்" else "⏹️ Stop Recording",
-        just_once=True,
-        use_container_width=False,
-        format="wav",
-        key="mentor_mic_rec"
+    mentor_rec = custom_voice_mic(
+        hint="(Click & Speak / கிளிக் செய்து பேசவும்)" if lang == "தமிழ்" else "(Click & Speak)",
+        stop_hint="நிறுத்த கிளிக் செய்க" if lang == "தமிழ்" else "Click to Stop",
+        processing="குரலை எழுத்தாக மாற்றுகிறது..." if lang == "தமிழ்" else "Transcribing voice...",
+        err_perm="மைக் அனுமதி தேவை (Browser-ல் Allow கொடுத்து மீண்டும் கிளிக் செய்க)" if lang == "தமிழ்" else "Mic permission required (Allow in browser & retry)",
+        key="mentor_voice_mic"
     )
 
-    if mentor_audio and mentor_audio.get("bytes"):
-        audio_bytes = mentor_audio["bytes"]
-        if len(audio_bytes) > 100 and audio_bytes != st.session_state["last_mentor_audio"]:
-            st.session_state["last_mentor_audio"] = audio_bytes
-            audio_fmt = mentor_audio.get("format", "wav")
-            mime_type = "audio/wav" if audio_fmt == "wav" else f"audio/{audio_fmt}"
-            with st.spinner("🎙️ குரலை எழுத்தாக மாற்றுகிறது..." if lang == "தமிழ்" else "🎙️ Transcribing voice..."):
-                spoken_text = transcribe_voice_with_gemini(audio_bytes, lang, mime_type)
-                if spoken_text:
-                    st.session_state["mentor_box"] = spoken_text
-                else:
-                    st.warning("குரலை அடையாளம் காண முடியவில்லை. மீண்டும் பேசவும்." if lang == "தமிழ்" else "Could not recognize voice. Please try again.")
+    if mentor_rec and isinstance(mentor_rec, dict) and mentor_rec.get("b64"):
+        rec_id = mentor_rec.get("id")
+        if rec_id and rec_id != st.session_state["last_mentor_audio_id"]:
+            st.session_state["last_mentor_audio_id"] = rec_id
+            try:
+                audio_bytes = base64.b64decode(mentor_rec["b64"])
+                mime_type = mentor_rec.get("mime", "audio/wav")
+                with st.spinner("🎙️ குரலை எழுத்தாக மாற்றுகிறது..." if lang == "தமிழ்" else "🎙️ Transcribing voice..."):
+                    spoken_text = transcribe_voice_with_gemini(audio_bytes, lang, mime_type)
+                    if spoken_text:
+                        st.session_state["mentor_box"] = spoken_text
+                    else:
+                        st.warning("குரலை அடையாளம் காண முடியவில்லை. மீண்டும் பேசவும்." if lang == "தமிழ்" else "Could not recognize voice. Please try again.")
+            except Exception:
+                st.warning("குரலை அடையாளம் காண முடியவில்லை. மீண்டும் பேசவும்." if lang == "தமிழ்" else "Could not recognize voice. Please try again.")
 
     prompt_val = st.text_area("கேள்வியை தட்டச்சு செய்யவும் / Type your question:", key="mentor_box", height=80)
 
