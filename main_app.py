@@ -1,11 +1,8 @@
 import streamlit as st
-import textwrap
 import json
 import os
 import time
-import random
 import google.generativeai as genai
-from google.api_core import exceptions
 import streamlit.components.v1 as components
 import smtplib
 from email.mime.text import MIMEText
@@ -17,9 +14,6 @@ import asyncio
 import edge_tts
 import tempfile
 import base64
-from gtts import gTTS
-import io
-import speech_recognition as sr
 
 # --- PAGE CONFIGURATION ---
 st.set_page_config(
@@ -30,36 +24,39 @@ st.set_page_config(
 )
 
 # ==========================================
-# 🔊 MICROSOFT EDGE TTS (VALLUVAR NEURAL VOICE)
+# MICROSOFT EDGE TTS (VALLUVAR NEURAL VOICE)
 # ==========================================
 def generate_edge_tts_audio(text_to_read, lang_code, unique_id):
     try:
-        # Ingathan voice change pandrom: ValluvarNeural (Male) for Tamil, ChristopherNeural (Male) for English
         voice = 'ta-IN-ValluvarNeural' if lang_code == "தமிழ்" else 'en-US-ChristopherNeural'
-        
+
         async def amain():
             communicate = edge_tts.Communicate(text_to_read, voice)
             with tempfile.NamedTemporaryFile(delete=False, suffix=".mp3") as fp:
                 temp_path = fp.name
             await communicate.save(temp_path)
             return temp_path
-            
+
         temp_audio_path = asyncio.run(amain())
-        
+
         with open(temp_audio_path, "rb") as audio_file:
             audio_bytes = audio_file.read()
-            
+
         b64 = base64.b64encode(audio_bytes).decode()
-        
-        audio_html = f'<audio id="{unique_id}" controls style="width: 100%; height: 40px; margin-top: 15px; border-radius: 8px; outline: none;"><source src="data:audio/mp3;base64,{b64}" type="audio/mp3"></audio>'
-        
+
+        audio_html = (
+            f'<audio id="{unique_id}" controls '
+            f'style="width: 100%; height: 40px; margin-top: 15px; border-radius: 8px; outline: none;">'
+            f'<source src="data:audio/mp3;base64,{b64}" type="audio/mp3"></audio>'
+        )
+
         os.remove(temp_audio_path)
         return audio_html
     except Exception as e:
         return f"<p style='color:#FF8A80; font-size:12px;'>Audio generation error: {e}</p>"
 
 # ==========================================
-# 💾 DATA LOGGING SYSTEM (GOOGLE SHEETS)
+# DATA LOGGING SYSTEM (GOOGLE SHEETS)
 # ==========================================
 def log_to_gsheets(mode, query, response):
     try:
@@ -72,11 +69,11 @@ def log_to_gsheets(mode, query, response):
         timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         clean_response = str(response).replace('\n', ' ').replace('\r', '')
         sheet.append_row([timestamp, mode, query, clean_response])
-    except Exception as e:
+    except Exception:
         pass
 
 # ==========================================
-# 📧 EMAIL ALERT SYSTEM
+# EMAIL ALERT SYSTEM
 # ==========================================
 def send_error_alert(error_message):
     try:
@@ -85,7 +82,7 @@ def send_error_alert(error_message):
         sender_email = st.secrets["email"]["sender"]
         sender_password = st.secrets["email"]["password"]
         receiver_email = st.secrets["email"]["receiver"]
-        subject = "🚨 URGENT: Valluvar App API Error!"
+        subject = "URGENT: Valluvar App API Error!"
         body = f"Error Details:\n{error_message}"
         msg = MIMEMultipart()
         msg['From'] = sender_email
@@ -97,11 +94,11 @@ def send_error_alert(error_message):
         server.login(sender_email, sender_password)
         server.sendmail(sender_email, receiver_email, msg.as_string())
         server.quit()
-    except Exception as e:
+    except Exception:
         pass
 
 # ==========================================
-# 🚀 ELITE 3D UI SCRIPT & MOBILE OPTIMIZATION
+# ELITE 3D UI SCRIPT & MOBILE OPTIMIZATION
 # ==========================================
 def inject_custom_css_and_js():
     st.markdown("""
@@ -137,7 +134,7 @@ def inject_custom_css_and_js():
             .close-btn:hover { color: #FFF !important; transform: scale(1.1); }
             .modal-bg-close { position: absolute; top: 0; left: 0; width: 100%; height: 100%; z-index: 99999; cursor: default; }
 
-            /* 🔥 AGGRESSIVE LANGUAGE DROPDOWN FIX 🔥 */
+            /* AGGRESSIVE LANGUAGE DROPDOWN FIX */
             div[data-testid="stSelectbox"] label p { color: #F0C96A !important; font-weight: 800 !important; font-size: 16px !important; }
             div[data-testid="stSelectbox"] div[data-baseweb="select"] > div { background-color: #0D1F3C !important; border: 2px solid rgba(201,168,76,0.5) !important; border-radius: 12px !important; }
             div[data-testid="stSelectbox"] div[data-baseweb="select"] span { color: #FFFFFF !important; -webkit-text-fill-color: #FFFFFF !important; font-weight: 800 !important; font-size: 16px !important; }
@@ -147,7 +144,7 @@ def inject_custom_css_and_js():
             ul[role="listbox"] li, div[role="listbox"] li { background-color: #050D1F !important; color: #FFFFFF !important; -webkit-text-fill-color: #FFFFFF !important; font-weight: 700 !important; font-size: 16px !important; padding: 12px 18px !important; }
             ul[role="listbox"] li:hover, ul[role="listbox"] li[aria-selected="true"], div[role="listbox"] li:hover { background-color: #152A5A !important; color: #F0C96A !important; -webkit-text-fill-color: #F0C96A !important; font-weight: 800 !important; }
 
-           /* AUDIO INPUT (MIC) COMPACT & BORDERLESS FIX */
+            /* AUDIO INPUT (MIC) COMPACT & BORDERLESS FIX */
             div[data-testid="stAudioInput"] { width: fit-content !important; max-width: 260px !important; margin-bottom: 2px !important; }
             div[data-testid="stAudioInput"] label p { color: #F0C96A !important; font-weight: 700 !important; font-size: 15px !important; }
             div[data-testid="stAudioInput"] > div,
@@ -213,7 +210,7 @@ def inject_custom_css_and_js():
             .verdict-text { font-size: 17px !important; color: #FFFFFF !important; line-height: 1.9 !important; margin-top: 10px; }
             .kural-meaning { margin-top: 20px; padding-top: 20px; border-top: 1px solid rgba(201,168,76,0.2); font-size: 16.5px; color: rgba(255,255,255,0.9) !important; line-height: 1.9; letter-spacing: 0.3px;}
             .card-advice, .card-solution, .card-warning { padding: 30px !important; line-height: 1.9; margin-top: 15px; margin-bottom: 25px;}
-            
+
             /* STRICT EERADI VENBA ALIGNMENT & SCROLLBAR FIX */
             .kural-block { margin: 20px 0; padding: 20px; background: rgba(255,255,255,0.05); border-radius: 12px; border-left: 3px solid #C9A84C; width: 100%; box-sizing: border-box; overflow-x: auto !important; display: block; scrollbar-width: thin; scrollbar-color: #F0C96A rgba(255,255,255,0.08); }
             .kural-block::-webkit-scrollbar { height: 10px !important; display: block !important; -webkit-appearance: none !important; }
@@ -225,11 +222,11 @@ def inject_custom_css_and_js():
             .venba-tamil .kural-line1, .venba-tamil .kural-line2 { font-size: clamp(14px, 4vw, 22px); white-space: nowrap !important; display: block; }
             .venba-eng { display: block; width: 100%; }
             .venba-eng .kural-line1, .venba-eng .kural-line2 { font-size: clamp(14px, 4vw, 20px); white-space: normal !important; word-wrap: break-word !important; }
-            
+
             /* PERCENTAGES */
             .percentage-container { display: flex; flex-wrap: wrap; justify-content: space-around; background: rgba(13,28,56,0.8); border: 1px solid rgba(201,168,76,0.3); border-radius: 16px; padding: 15px; margin-bottom: 20px; box-sizing: border-box; }
             .percentage-item { font-size: 15px; font-weight: 700; margin: 5px; color: #FFFFFF !important; padding: 5px 10px; border-radius: 8px; background: rgba(255,255,255,0.05); border: 1px solid rgba(201,168,76,0.2);}
-            
+
             /* CHAT & BOTTOM BLOCKS */
             [data-testid="stChatMessage"] { background: linear-gradient(145deg, rgba(15,28,58,0.9), rgba(8,16,38,0.95)) !important; border: 1px solid rgba(201,168,76,0.3) !important; border-radius: 16px !important; padding: 25px !important; box-shadow: 0 8px 25px rgba(0,0,0,0.4) !important; margin-bottom: 30px !important; }
             [data-testid="stBottom"] { position: static !important; background-color: transparent !important; }
@@ -266,13 +263,14 @@ def inject_custom_css_and_js():
             }
         </style>
     """, unsafe_allow_html=True)
-    components.html("""
+
+    components.html(r"""
         <script>
             function initEliteUI() {
                 const doc = window.parent.document;
                 const selectors = ['#MainMenu', 'header', 'footer', '.stDeployButton'];
                 selectors.forEach(s => { const els = doc.querySelectorAll(s); els.forEach(e => e.style.display = 'none'); });
-                
+
                 doc.querySelectorAll('div[data-baseweb="select"] > div').forEach(el => {
                     el.style.backgroundColor = '#0D1F3C';
                     el.style.setProperty("background-color", "#0D1F3C", "important");
@@ -281,8 +279,7 @@ def inject_custom_css_and_js():
                     el.style.backgroundColor = '#050D1F';
                     el.style.setProperty("background-color", "#050D1F", "important");
                 });
-            }
-            // Hide seconds timer (00:00) inside audio input
+                // Hide seconds timer (00:00) inside audio input
                 doc.querySelectorAll('div[data-testid="stAudioInput"] span, div[data-testid="stAudioInput"] div').forEach(el => {
                     if (el.children.length === 0) {
                         const txt = (el.textContent || "").trim();
@@ -291,6 +288,7 @@ def inject_custom_css_and_js():
                         }
                     }
                 });
+            }
             setInterval(initEliteUI, 100);
         </script>
     """, height=0, width=0)
@@ -335,7 +333,7 @@ st.markdown("""
 </div>
 
 <div style="border-top: 1px dashed rgba(201,168,76,0.4); margin-top: 15px; padding-top: 15px; font-size: 13px; color: rgba(255,255,255,0.7) !important;">
-Idealogy & Developed by<br><strong style="color: #F0C96A !important; font-size: 15px;">VIGNESH M (MIN E KAVI)</strong>
+Idealogy &amp; Developed by<br><strong style="color: #F0C96A !important; font-size: 15px;">VIGNESH M (MIN E KAVI)</strong>
 </div>
 </div>
 </div>
@@ -349,7 +347,7 @@ with col2:
     lang = st.selectbox("🌐 Select Language / மொழி:", ["தமிழ்", "English"])
 
 # ==========================================
-# 🔥 ROTATING FACTS HTML COMPONENT (10 Facts SlideShow)
+# ROTATING FACTS HTML COMPONENT (10 Facts)
 # ==========================================
 def get_rotating_facts_html():
     return """
@@ -360,10 +358,10 @@ def get_rotating_facts_html():
         @import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;600;700&display=swap');
         body { margin: 0; padding: 0; background: transparent; overflow: hidden; font-family: 'DM Sans', sans-serif; }
         .fact-box {
-            background: rgba(201,168,76,0.15); 
-            border-left: 4px solid #F0C96A; 
-            padding: 14px 16px; 
-            border-radius: 8px; 
+            background: rgba(201,168,76,0.15);
+            border-left: 4px solid #F0C96A;
+            padding: 14px 16px;
+            border-radius: 8px;
             box-sizing: border-box;
             display: flex;
             flex-direction: column;
@@ -381,7 +379,7 @@ def get_rotating_facts_html():
     </head>
     <body>
     <div class="fact-box">
-        <div class="title">💡 சுவாரஸ்யமான தகவல்:</div>
+        <div class="title">&#128161; சுவாரஸ்யமான தகவல்:</div>
         <div id="fact-text" class="content">உங்களுக்குத் தெரியுமா? திருக்குறளில் 'தமிழ்' என்ற வார்த்தை ஒரு இடத்தில்கூட இடம்பெறவில்லை!</div>
     </div>
     <script>
@@ -399,23 +397,22 @@ def get_rotating_facts_html():
         ];
         let idx = 0;
         const textEl = document.getElementById('fact-text');
-        
-        // 3 விநாடிகளுக்கு ஒருமுறை தகவல் மாறும்
+
         setInterval(() => {
             textEl.style.opacity = 0;
             setTimeout(() => {
                 idx = (idx + 1) % facts.length;
                 textEl.innerText = facts[idx];
                 textEl.style.opacity = 1;
-            }, 500); 
-        }, 3000); 
+            }, 500);
+        }, 3000);
     </script>
     </body>
     </html>
     """
 
 # ==========================================
-# 1. SMART API KEY ROTATION SYSTEM
+# SMART API KEY ROTATION & VOICE STT
 # ==========================================
 def get_ai_response(prompt_text):
     key_list = ["key1", "key2", "key3", "key4", "key5"]
@@ -494,7 +491,7 @@ def extract_json_from_text(text):
             json_str = json_str.replace('\n', ' ').replace('\r', '')
             return json.loads(json_str, strict=False)
         return None
-    except:
+    except Exception:
         return None
 
 def format_strict_venba(line1, line2):
@@ -509,11 +506,11 @@ def get_kural_from_local(kural_no, lang_mode):
         k_no = int(str(kural_no).strip()) if kural_no else 1
         if k_no < 1 or k_no > 1330:
             k_no = 1
-        
+
         for k in kurals_list:
             if int(k.get('Number', k.get('number', k.get('KuralNo', 0)))) == k_no:
                 l1, l2 = format_strict_venba(k.get('Line1', k.get('line1', '')), k.get('Line2', k.get('line2', '')))
-                
+
                 if lang_mode == "English":
                     eng_line = k.get('Translation', k.get('translation', k.get('eng', l1)))
                     eng_exp = k.get('explanation', k.get('eng_exp', k.get('Explanation', '')))
@@ -522,18 +519,28 @@ def get_kural_from_local(kural_no, lang_mode):
                     exp_keys = ['mk', 'tamil_exp', 'vilakkam']
                     tam_exp = next((k[key] for key in exp_keys if k.get(key)), 'விளக்கம் இல்லை')
                     return {"line1": l1, "line2": l2, "meaning": tam_exp, "number": k_no}
-    except Exception as e:
+    except Exception:
         pass
-    
-    if lang_mode == "English":
-        return {"line1": "'A' leads letters; the Ancient Lord Leads and lords the entire world", "line2": "", "meaning": "As the letter A is the first of all letters, so the eternal God is first in the world", "number": 1}
-    else:
-        return {"line1": "அகர முதல எழுத்தெல்லாம் ஆதி", "line2": "பகவன் முதற்றே உலகு.", "meaning": "அகரம் எழுத்துக்களுக்கு முதன்மை; ஆதிபகவன், உலகில் வாழும் உயிர்களுக்கு முதன்மை", "number": 1}
 
-def simulate_traffic_control(lang):
+    if lang_mode == "English":
+        return {
+            "line1": "'A' leads letters; the Ancient Lord Leads and lords the entire world",
+            "line2": "",
+            "meaning": "As the letter A is the first of all letters, so the eternal God is first in the world",
+            "number": 1
+        }
+    else:
+        return {
+            "line1": "அகர முதல எழுத்தெல்லாம் ஆதி",
+            "line2": "பகவன் முதற்றே உலகு.",
+            "meaning": "அகரம் எழுத்துக்களுக்கு முதன்மை; ஆதிபகவன், உலகில் வாழும் உயிர்களுக்கு முதன்மை",
+            "number": 1
+        }
+
+def simulate_traffic_control(lang_mode):
     loading_container = st.empty()
     with loading_container.container():
-        loading_text = "⏳ வள்ளுவர் சிந்தித்துக்கொண்டிருக்கிறார்..." if lang == "தமிழ்" else "⏳ AI Valluvar is analyzing..."
+        loading_text = "⏳ வள்ளுவர் சிந்தித்துக்கொண்டிருக்கிறார்..." if lang_mode == "தமிழ்" else "⏳ AI Valluvar is analyzing..."
         st.markdown(f"<h3 style='text-align:center; color:#F0C96A; font-family: Cinzel, serif;'>{loading_text}</h3>", unsafe_allow_html=True)
         progress_bar = st.progress(0)
         time.sleep(1)
@@ -706,9 +713,9 @@ if selected_option in ["🔍 குறள் தேடல்", "🔍 Kural Searc
     if "search_limit" not in st.session_state:
         st.session_state.search_limit = 10
     search_term = st.text_input("தேட வேண்டிய சொல் / Search Keyword:", placeholder=placeholder_text)
-    
+
     if st.button(btn_search):
-        st.session_state.search_limit = 10 
+        st.session_state.search_limit = 10
 
     if kurals_list and search_term:
         term = search_term.strip().lower()
@@ -723,15 +730,15 @@ if selected_option in ["🔍 குறள் தேடல்", "🔍 Kural Searc
             total_results = len(results)
             st.markdown(f"""
 <div style="background: rgba(25, 135, 84, 0.22); border: 1.5px solid #4CAF50; border-left: 5px solid #4CAF50; border-radius: 12px; padding: 14px 18px; margin: 12px 0 20px 0; color: #FFFFFF !important; font-weight: 700; font-size: 15px;">
-✅ Found {total_results} results &nbsp;|&nbsp; {total_results} குறள்கள் கிடைத்தன
+&#9989; Found {total_results} results &nbsp;|&nbsp; {total_results} குறள்கள் கிடைத்தன
 </div>
 """, unsafe_allow_html=True)
             for item in results[:st.session_state.search_limit]:
                 venba_class = "venba-eng" if lang == "English" else "venba-tamil"
-                
+
                 if lang == "English":
                     k_line1 = item.get('Translation', item.get('translation', item.get('eng', item.get('Line1', ''))))
-                    k_line2 = "" 
+                    k_line2 = ""
                     k_mean = item.get('explanation', item.get('eng_exp', 'No explanation available.'))
                 else:
                     k_line1, k_line2 = format_strict_venba(item.get('Line1', item.get('line1', '')), item.get('Line2', item.get('line2', '')))
@@ -741,7 +748,11 @@ if selected_option in ["🔍 குறள் தேடல்", "🔍 Kural Searc
                 kural_line2_html = f'<div class="kural-line2">{k_line2}</div>' if k_line2 else ''
                 kno = item.get('Number', item.get('number', item.get('KuralNo', '')))
                 chap_no, chap_name = get_adhigaaram_info(kno, lang)
-                chap_badge = f"📖 Chapter {chap_no}: {chap_name} &nbsp;|&nbsp; " if (lang == "English" and chap_no) else (f"📖 அதிகாரம் {chap_no}: {chap_name} &nbsp;|&nbsp; " if chap_no else "")
+                chap_badge = (
+                    f"&#128214; Chapter {chap_no}: {chap_name} &nbsp;|&nbsp; "
+                    if (lang == "English" and chap_no)
+                    else (f"&#128214; அதிகாரம் {chap_no}: {chap_name} &nbsp;|&nbsp; " if chap_no else "")
+                )
 
                 st.markdown(f"""
 <div class="result-card">
@@ -755,22 +766,26 @@ if selected_option in ["🔍 குறள் தேடல்", "🔍 Kural Searc
 <div class="kural-meaning"><strong>{lbl_exp}</strong><br>{k_mean}</div>
 </div>
 """, unsafe_allow_html=True)
-            
+
             if st.session_state.search_limit < total_results:
-                btn_more = f"⬇️ Show More ({total_results - st.session_state.search_limit})" if lang == "English" else f"⬇️ இன்னும் காட்டு ({total_results - st.session_state.search_limit})"
+                btn_more = (
+                    f"⬇️ Show More ({total_results - st.session_state.search_limit})"
+                    if lang == "English"
+                    else f"⬇️ இன்னும் காட்டு ({total_results - st.session_state.search_limit})"
+                )
                 if st.button(btn_more):
                     st.session_state.search_limit += 10
-                    st.rerun() 
+                    st.rerun()
         else:
             if search_term:
                 st.markdown("""
 <div style="background: rgba(240, 201, 106, 0.15); border: 1.5px solid #F0C96A; border-left: 5px solid #F0C96A; border-radius: 12px; padding: 14px 18px; margin: 12px 0; color: #F0C96A !important; font-weight: 700; font-size: 15px;">
-⚠️ No related Kural found. / தொடர்புடைய குறள் எதுவும் இல்லை.
+&#9888; No related Kural found. / தொடர்புடைய குறள் எதுவும் இல்லை.
 </div>
 """, unsafe_allow_html=True)
 
 # ==================================================
-# 2. VERDICT (VOICE-TO-TEXT FIXED)
+# 2. VERDICT (VOICE-TO-TEXT + COMPACT MIC UI)
 # ==================================================
 elif selected_option in ["⚖️ சூழல் தீர்வு", "⚖️ AI Verdict"]:
     if "verdict_box" not in st.session_state:
@@ -782,7 +797,10 @@ elif selected_option in ["⚖️ சூழல் தீர்வு", "⚖️ AI
         "உங்கள் குழப்பத்தை குரல் மூலம் கூறுக (Click to Speak):" if lang == "தமிழ்" else "Speak your situation (Click to Speak):",
         key="verdict_mic"
     )
-    st.markdown("<p style='font-size:12.5px; color:rgba(255,255,255,0.75) !important; margin-top:-6px; margin-bottom:12px;'>(Click &amp; Speak / கிளிக் செய்து பேசவும்)</p>", unsafe_allow_html=True)
+    st.markdown(
+        "<p style='font-size:12.5px; color:rgba(255,255,255,0.75) !important; margin-top:-6px; margin-bottom:12px;'>(Click &amp; Speak / கிளிக் செய்து பேசவும்)</p>",
+        unsafe_allow_html=True
+    )
 
     if verdict_audio is None:
         st.session_state["last_verdict_audio"] = None
@@ -799,14 +817,13 @@ elif selected_option in ["⚖️ சூழல் தீர்வு", "⚖️ AI
                     st.warning("குரலை அடையாளம் காண முடியவில்லை. மீண்டும் பேசவும்." if lang == "தமிழ்" else "Could not recognize voice. Please try again.")
 
     user_input = st.text_area("அல்லது இங்கே தட்டச்சு செய்யவும் / Or type here:", key="verdict_box", height=80)
-    
+
     if st.button(btn_verdict):
         if not user_input.strip():
             st.warning("Please type or speak your question.")
         else:
             simulate_traffic_control(lang)
-            
-            # --- 🌟 Rotating Facts Loading Animation 🌟 ---
+
             fact_placeholder = st.empty()
             with fact_placeholder:
                 components.html(get_rotating_facts_html(), height=145)
@@ -814,9 +831,9 @@ elif selected_option in ["⚖️ சூழல் தீர்வு", "⚖️ AI
             with st.spinner("📜 Analyzing your situation..."):
                 try:
                     venba_class = "venba-eng" if lang == "English" else "venba-tamil"
-                    
+
                     if lang == "English":
-                        prompt = f"""Context: {user_input}. Act as Thiruvalluvar. Reply strictly in JSON. 
+                        prompt = f"""Context: {user_input}. Act as Thiruvalluvar. Reply strictly in JSON.
 Analyze the situation and distribute exactly 100% among aram, porul, and inbam based on the philosophy of Valluvar.
 CRITICAL RULE: The sum of aram, porul, and inbam MUST EXACTLY equal 100 (e.g., 50 + 20 + 30 = 100).
 1. aram (Virtue): The ethical weight of the action. (For evil acts like murder/harm, aram = 0).
@@ -847,25 +864,25 @@ Format: {{"verdict": "சூழலுக்கான உங்களின் �
                         res = extract_json_from_text(response.text)
                     else:
                         res = None
-                    
+
                     if res:
-                        # 🌟 AI பதில் வந்தவுடன் Facts பாக்ஸை அழித்துவிடலாம் 🌟
                         fact_placeholder.empty()
 
                         log_to_gsheets("Decision Mode", user_input, res.get('verdict', ''))
                         local_data = get_kural_from_local(res.get('kural_number', 1), lang)
                         kural_line2_html = f'<div class="kural-line2">{local_data["line2"]}</div>' if local_data["line2"] else ''
                         ai_chap = res.get('adhigaaram', 'அதிகாரம்')
-                        
-                        dynamic_ui_html = ""
+
                         verdict_text = res.get('verdict', '')
                         if lang == "தமிழ்":
                             audio_text = f"அறிவுரை: {verdict_text}. "
                         else:
                             audio_text = f"Advice: {verdict_text}. "
-                            
-                        arm, prl, inb = int(res.get('aram', 34)), int(res.get('porul', 33)), int(res.get('inbam', 33))
-                        
+
+                        arm = int(res.get('aram', 34))
+                        prl = int(res.get('porul', 33))
+                        inb = int(res.get('inbam', 33))
+
                         dynamic_ui_html = f"""<div class="percentage-container">
 <span class="percentage-item" style="color:#A5D6A7 !important;">{lbl_aram}: {arm}%</span>
 <span class="percentage-item" style="color:#F0C96A !important;">{lbl_porul}: {prl}%</span>
@@ -875,10 +892,10 @@ Format: {{"verdict": "சூழலுக்கான உங்களின் �
                             audio_text += f" இதில், அறம் {arm} சதவிகிதம், பொருள் {prl} சதவிகிதம், இன்பம் {inb} சதவிகிதம் உள்ளது."
                         else:
                             audio_text += f" In this, Virtue is {arm} percent, Wealth is {prl} percent, and Joy is {inb} percent."
-                        
+
                         unique_id = f"audio_verdict_{int(time.time())}"
                         audio_player_html = generate_edge_tts_audio(audio_text, lang, unique_id)
-                        
+
                         st.markdown(f"""
 <div class="result-card card-advice">
 <div class="result-adhigaaram">{lbl_advice}</div>
@@ -903,11 +920,15 @@ Format: {{"verdict": "சூழலுக்கான உங்களின் �
                     st.error(f"Error: {e}")
 
 # ==================================================
-# 3. AI MENTOR (VOICE-TO-TEXT FIXED)
+# 3. AI MENTOR (VOICE-TO-TEXT + COMPACT MIC UI)
 # ==================================================
 elif selected_option in ["🤖 AI வள்ளுவர்", "🤖 AI Mentor"]:
-    init_msg = "உங்களால் தீர்க்க முடியாத மனப்போராட்டங்களைச் சொல்லுங்கள். அதற்கான அறிவுரை, தீர்வு மற்றும் செயல்படாவிடில் வரும் அபாயங்களை அறிந்துகொள்ளுங்கள்..." if lang == "தமிழ்" else "Greetings! I am AI Valluvar. Ask your questions to get wisdom from Thirukkural..."
-    
+    init_msg = (
+        "உங்களால் தீர்க்க முடியாத மனப்போராட்டங்களைச் சொல்லுங்கள். அதற்கான அறிவுரை, தீர்வு மற்றும் செயல்படாவிடில் வரும் அபாயங்களை அறிந்துகொள்ளுங்கள்..."
+        if lang == "தமிழ்"
+        else "Greetings! I am AI Valluvar. Ask your questions to get wisdom from Thirukkural..."
+    )
+
     if "messages" not in st.session_state:
         st.session_state.messages = [{"role": "assistant", "content": init_msg, "kural_data": None, "audio_html": ""}]
 
@@ -923,7 +944,7 @@ elif selected_option in ["🤖 AI வள்ளுவர்", "🤖 AI Mentor"]:
                         local_data = get_kural_from_local(r.get('kural_number', 1), lang)
                     kural_line2_html = f'<div class="kural-line2">{local_data["line2"]}</div>' if local_data["line2"] else ''
                     ai_chap = r.get('adhigaaram', 'அதிகாரம்')
-                    
+
                     st.markdown(f"""
 <div class="result-card card-advice">
 <div class="result-adhigaaram">{lbl_advice}</div><div class="verdict-text">{r.get('verdict')}</div>
@@ -948,7 +969,7 @@ elif selected_option in ["🤖 AI வள்ளுவர்", "🤖 AI Mentor"]:
             else:
                 st.write(msg["content"])
 
-st.markdown("---")
+    st.markdown("---")
     if "mentor_box" not in st.session_state:
         st.session_state["mentor_box"] = ""
     if "clear_mentor_box" not in st.session_state:
@@ -964,7 +985,10 @@ st.markdown("---")
         "வள்ளுவரிடம் குரல் மூலம் கேட்க (Click to Speak):" if lang == "தமிழ்" else "Speak to Valluvar (Click to Speak):",
         key="mentor_mic"
     )
-    st.markdown("<p style='font-size:12.5px; color:rgba(255,255,255,0.75) !important; margin-top:-6px; margin-bottom:12px;'>(Click &amp; Speak / கிளிக் செய்து பேசவும்)</p>", unsafe_allow_html=True)
+    st.markdown(
+        "<p style='font-size:12.5px; color:rgba(255,255,255,0.75) !important; margin-top:-6px; margin-bottom:12px;'>(Click &amp; Speak / கிளிக் செய்து பேசவும்)</p>",
+        unsafe_allow_html=True
+    )
 
     if mentor_audio is None:
         st.session_state["last_mentor_audio"] = None
@@ -991,8 +1015,6 @@ st.markdown("---")
     if st.session_state.messages[-1]["role"] == "user":
         prompt_val = st.session_state.messages[-1]["content"]
         with st.chat_message("assistant"):
-            
-            # --- 🌟 Rotating Facts Loading Animation 🌟 ---
             fact_placeholder = st.empty()
             with fact_placeholder:
                 components.html(get_rotating_facts_html(), height=145)
@@ -1000,7 +1022,7 @@ st.markdown("---")
             with st.spinner("📜 வள்ளுவர் is thinking..."):
                 try:
                     venba_class = "venba-eng" if lang == "English" else "venba-tamil"
-                    
+
                     if lang == "English":
                         sys_msg = """Act as Thiruvalluvar. Reply strictly in JSON format.
 CRITICAL GUARDRAILS:
@@ -1015,16 +1037,15 @@ Format: { "verdict": "Your actual short, direct advice for the situation", "solu
 2. adhigaaram சரியான அதிகாரத்தின் பெயராக இருக்க வேண்டும்.
 3. மொழிநடை (TONE): மிகவும் தூய தமிழில் இல்லாமல், ஒரு சக மனிதனிடம் / நண்பனிடம் இயல்பாகப் பேசுவது போல எளிய தமிழில் இருக்க வேண்டும். அளவு நடுத்தரமாக (2 அல்லது 3 வாக்கியங்கள்) இருக்க வேண்டும்.
 Format: { "verdict": "சூழலுக்கான உங்களின் சுருக்கமான, நேரடியான அறிவுரை", "solution": "திருக்குறளை விளக்காமல், நீங்களே நேரில் சொல்வது போன்ற எளிய, நடைமுறை தீர்வு", "consequence": "இதை பின்பற்றாவிட்டால் வரக்கூடிய விளைவுகள் பற்றிய எச்சரிக்கை (எளிய தமிழில்)", "kural_number": 120, "adhigaaram": "சரியான அதிகாரத்தின் பெயர்" }"""
-                    
+
                     response = get_ai_response(sys_msg + "\n\nQuestion/கேள்வி: " + prompt_val)
-                    
+
                     if response:
                         r = extract_json_from_text(response.text)
                     else:
                         r = None
-                    
+
                     if r:
-                        # 🌟 AI பதில் வந்தவுடன் Facts பாக்ஸை அழித்துவிடலாம் 🌟
                         fact_placeholder.empty()
 
                         log_to_gsheets("Chat Mode", prompt_val, r.get('verdict', ''))
@@ -1067,7 +1088,12 @@ Format: { "verdict": "சூழலுக்கான உங்களின் �
 </div>
 {audio_player_html}
 """, unsafe_allow_html=True)
-                        st.session_state.messages.append({"role": "assistant", "content": response.text, "kural_data": local_data, "audio_html": audio_player_html})
+                        st.session_state.messages.append({
+                            "role": "assistant",
+                            "content": response.text,
+                            "kural_data": local_data,
+                            "audio_html": audio_player_html
+                        })
                     else:
                         fact_placeholder.empty()
                         error_text = "AI Output Error or Quota Exhausted on all keys."
@@ -1081,6 +1107,6 @@ Format: { "verdict": "சூழலுக்கான உங்களின் �
 # --- FOOTER ---
 st.markdown("""
 <div class="footer-nav">
-<p>&copy; All rights reserved by <strong style="color:#C9A84C !important;">MIN E KAVI (மின்கவி)</strong> &nbsp;|&nbsp; Idealogy & Developed by <strong style="color:#C9A84C !important;">VIGNESH M</strong></p>
+<p>&copy; All rights reserved by <strong style="color:#C9A84C !important;">MIN E KAVI (மின்கவி)</strong> &nbsp;|&nbsp; Idealogy &amp; Developed by <strong style="color:#C9A84C !important;">VIGNESH M</strong></p>
 </div>
 """, unsafe_allow_html=True)
