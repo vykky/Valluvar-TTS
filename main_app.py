@@ -145,7 +145,7 @@ def inject_custom_css_and_js():
             ul[role="listbox"] li:hover, ul[role="listbox"] li[aria-selected="true"], div[role="listbox"] li:hover { background-color: #152A5A !important; color: #F0C96A !important; -webkit-text-fill-color: #F0C96A !important; font-weight: 800 !important; }
 
             /* AUDIO INPUT (MIC) COMPACT & BORDERLESS FIX */
-            div[data-testid="stAudioInput"] { width: fit-content !important; max-width: 260px !important; margin-bottom: 2px !important; }
+            div[data-testid="stAudioInput"] { width: 100% !important; max-width: 100% !important; margin-bottom: 4px !important; }
             div[data-testid="stAudioInput"] label p { color: #F0C96A !important; font-weight: 700 !important; font-size: 15px !important; }
             div[data-testid="stAudioInput"] > div,
             div[data-testid="stAudioInput"] > div > div {
@@ -154,7 +154,9 @@ def inject_custom_css_and_js():
                 border: none !important;
                 box-shadow: none !important;
                 padding-left: 0 !important;
-                max-width: 240px !important;
+                height: auto !important;
+                min-height: 54px !important;
+                overflow: visible !important;
             }
             /* Hide Seconds / Countdown Timer */
             div[data-testid="stAudioInputWaveformTimeCode"],
