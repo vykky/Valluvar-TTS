@@ -778,11 +778,12 @@ elif selected_option in ["⚖️ சூழல் தீர்வு", "⚖️ AI
     if "last_verdict_audio" not in st.session_state:
         st.session_state["last_verdict_audio"] = None
 
-  verdict_audio = st.audio_input(
+    verdict_audio = st.audio_input(
         "உங்கள் குழப்பத்தை குரல் மூலம் கூறுக (Click to Speak):" if lang == "தமிழ்" else "Speak your situation (Click to Speak):",
         key="verdict_mic"
-        st.markdown("<p style='font-size:12.5px; color:rgba(255,255,255,0.75) !important; margin-top:-6px; margin-bottom:12px;'>(Click &amp; Speak / கிளிக் செய்து பேசவும்)</p>", unsafe_allow_html=True)
     )
+    st.markdown("<p style='font-size:12.5px; color:rgba(255,255,255,0.75) !important; margin-top:-6px; margin-bottom:12px;'>(Click &amp; Speak / கிளிக் செய்து பேசவும்)</p>", unsafe_allow_html=True)
+
     if verdict_audio is None:
         st.session_state["last_verdict_audio"] = None
     else:
@@ -947,7 +948,7 @@ elif selected_option in ["🤖 AI வள்ளுவர்", "🤖 AI Mentor"]:
             else:
                 st.write(msg["content"])
 
-    st.markdown("---")
+st.markdown("---")
     if "mentor_box" not in st.session_state:
         st.session_state["mentor_box"] = ""
     if "clear_mentor_box" not in st.session_state:
@@ -959,11 +960,12 @@ elif selected_option in ["🤖 AI வள்ளுவர்", "🤖 AI Mentor"]:
         st.session_state["mentor_box"] = ""
         st.session_state["clear_mentor_box"] = False
 
-   mentor_audio = st.audio_input(
+    mentor_audio = st.audio_input(
         "வள்ளுவரிடம் குரல் மூலம் கேட்க (Click to Speak):" if lang == "தமிழ்" else "Speak to Valluvar (Click to Speak):",
         key="mentor_mic"
     )
     st.markdown("<p style='font-size:12.5px; color:rgba(255,255,255,0.75) !important; margin-top:-6px; margin-bottom:12px;'>(Click &amp; Speak / கிளிக் செய்து பேசவும்)</p>", unsafe_allow_html=True)
+
     if mentor_audio is None:
         st.session_state["last_mentor_audio"] = None
     else:
